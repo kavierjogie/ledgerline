@@ -5,8 +5,9 @@ import type {
 } from './schema'
 import { defaultCategories } from './defaults'
 import { buildDemoData } from '@/lib/demo'
+import { migrateV1toV2 } from '@/lib/migrate'
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 2
 export const REAL_DB = 'ledgerline'
 export const DEMO_DB = 'ledgerline-demo'
 
@@ -14,6 +15,10 @@ export class LedgerDB extends Dexie {
   transactions!: EntityTable<Transaction, 'id'>
   recurring!: EntityTable<RecurringRule, 'id'>
   categories!: EntityTable<Category, 'id'>
+  opportunities!: EntityTable<Opportunity, 'id'>
+  settings!: EntityTable<Setting, 'key'>
+  backupLog!: EntityTable<BackupLogEntry, 'id'>
+  // Legacy (v1) tables: no longer shown in the app, kept so existing records are never lost.
   budgets!: EntityTable<Budget, 'id'>
   goals!: EntityTable<Goal, 'id'>
   goalContributions!: EntityTable<GoalContribution, 'id'>
@@ -22,9 +27,6 @@ export class LedgerDB extends Dexie {
   investmentValuations!: EntityTable<InvestmentValuation, 'id'>
   balanceItems!: EntityTable<BalanceItem, 'id'>
   balanceValuations!: EntityTable<BalanceValuation, 'id'>
-  opportunities!: EntityTable<Opportunity, 'id'>
-  settings!: EntityTable<Setting, 'key'>
-  backupLog!: EntityTable<BackupLogEntry, 'id'>
 
   constructor(name: string) {
     super(name)
@@ -44,6 +46,23 @@ export class LedgerDB extends Dexie {
       opportunities: 'id, status',
       settings: 'key',
       backupLog: 'id, createdAt',
+    })
+    // v2: recurring-first model. Schedules are derived from startDate; confirmations are keyed by occurrence.
+    this.version(2).stores({
+      transactions: 'id, kind, date, categoryId, recurringId, opportunityId, [kind+date], [recurringId+occurrence]',
+      recurring: 'id, kind',
+    }).upgrade(async (tx) => {
+      const m = migrateV1toV2({
+        recurring: await tx.table('recurring').toArray(),
+        transactions: await tx.table('transactions').toArray(),
+        opportunities: await tx.table('opportunities').toArray(),
+      })
+      await tx.table('recurring').bulkPut(m.recurring)
+      await tx.table('transactions').bulkPut(m.transactions)
+      await tx.table('opportunities').bulkPut(m.opportunities)
+      // Add any new default categories (e.g. mobile data, gym) without touching existing ones.
+      const have = new Set(await tx.table('categories').toCollection().primaryKeys())
+      await tx.table('categories').bulkAdd(defaultCategories().filter((c) => !have.has(c.id)))
     })
     // Seed default categories on first creation only.
     this.on('populate', (tx) => {

@@ -1,10 +1,7 @@
 import * as React from 'react'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
-import { Button, Input, Segmented } from './ui'
+import { Input } from './ui'
 import { cn } from '@/lib/utils'
 import { formatMoney, parseMoney, centsToInput, type Cents } from '@/lib/money'
-import { useUI } from '@/lib/store'
-import { today, type PeriodType } from '@/lib/dates'
 
 export function PageHeader({ title, description, actions }: { title: string; description?: React.ReactNode; actions?: React.ReactNode }) {
   return (
@@ -99,27 +96,6 @@ export function MoneyInput({ id, value, onChange, required, allowZero, invalid, 
         />
       </div>
       {text.trim() && parsed === null ? <p className="mt-1 text-xs text-negative">Enter an amount like 1234.50</p> : null}
-    </div>
-  )
-}
-
-export function PeriodControl() {
-  const { period, setPeriodType, shift, resetPeriod } = useUI()
-  const isCurrent = period.start <= today() && today() <= period.end
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Segmented<PeriodType>
-        label="Period type"
-        value={period.type}
-        onChange={setPeriodType}
-        options={[{ value: 'month', label: 'Month' }, { value: 'quarter', label: 'Quarter' }, { value: 'year', label: 'Year' }]}
-      />
-      <div className="flex items-center rounded-md border border-border-strong bg-surface">
-        <Button variant="ghost" size="icon-sm" aria-label="Previous period" onClick={() => shift(-1)}><ChevronLeft /></Button>
-        <span className="min-w-28 text-center text-[13px] font-medium num">{period.label}</span>
-        <Button variant="ghost" size="icon-sm" aria-label="Next period" onClick={() => shift(1)}><ChevronRight /></Button>
-      </div>
-      {!isCurrent ? <Button variant="link" size="sm" onClick={resetPeriod}>Back to today</Button> : null}
     </div>
   )
 }

@@ -1,6 +1,6 @@
 # Ledgerline — Architecture
 
-Local-first personal finance PWA. No backend, no accounts, no network calls with financial data.
+Local-first cash-flow and income-growth planner PWA. No backend, no accounts, no network calls with financial data.
 
 ## 1. Architecture
 
@@ -8,106 +8,87 @@ Local-first personal finance PWA. No backend, no accounts, no network calls with
 React UI (pages/, components/)
    │  useLiveQuery (dexie-react-hooks) → re-renders when IndexedDB changes
    ▼
-Pure domain logic (src/lib/*.ts) — money, dates, periods, recurring,
-   calculations, insights, backup. No React, no DB → unit-tested with Vitest.
+Pure domain logic (src/lib/*.ts) — money, dates, recurring schedules, cash flow,
+   insights, opportunity ranking, migration, backup. No React, no DB → unit-tested.
    ▼
-Data layer (src/db/) — Dexie database, typed tables, schema versions,
-   repository helpers that stamp ids/timestamps and run multi-table writes
-   inside db.transaction().
+Data layer (src/db/) — Dexie database, schema versions, repository helpers that
+   stamp ids/timestamps and run multi-table writes inside db.transaction().
    ▼
 IndexedDB (browser profile)            localStorage: theme + "demo mode" flag only
 ```
 
-- **State:** Dexie live queries are the source of truth for records. Zustand holds UI state only
-  (the selected dashboard period). No duplicated record cache to drift out of sync.
-- **Demo mode:** a *separate* IndexedDB database (`ledgerline-demo`). Switching mode swaps the
-  database the app opens. Resetting demo data never touches `ledgerline`.
-- **Offline:** vite-plugin-pwa precaches the app shell; fonts are bundled (no Google Fonts call).
-- **Future AI:** insights are produced by `lib/insights.ts` as structured objects. A future AI
-  feature would receive an explicit, user-previewed *summary* object, sent through a serverless
-  proxy holding the key. Nothing in v1 calls out.
+- **State:** Dexie live queries are the source of truth. No separate store.
+- **Demo mode:** a separate IndexedDB database (`ledgerline-demo`). Real records are never touched.
+- **Offline:** vite-plugin-pwa precaches the app shell and every route chunk; fonts are bundled.
+  Updates prompt with a Reload toast.
 
-## 2. Dexie schema (v1)
+## 2. Dexie schema (v2)
 
-All money is **integer cents** (`amountCents: number`, always ≥ 0; direction comes from `kind`).
-All calendar dates are `YYYY-MM-DD` strings in Africa/Johannesburg; timestamps are ISO strings.
-Ids are `crypto.randomUUID()` so merges across devices/backups don't collide.
+All money is integer cents (≥ 0; direction comes from `kind`). Calendar dates are `YYYY-MM-DD`
+in Africa/Johannesburg. Ids are `crypto.randomUUID()`.
 
 | Table | Indexes | Purpose |
 |---|---|---|
-| `transactions` | `id, kind, date, categoryId, recurringId, opportunityId, [kind+date]` | kind = income / expense / transfer. Expense adds paymentMethod, essential. |
-| `recurring` | `id, kind, nextDueDate` | Rules: startDate, frequency, nextIndex, nextDueDate, active, template fields. |
-| `categories` | `id, kind, name` | Defaults (stable ids, e.g. `exp-groceries`) + custom. Archivable, never hard-deleted while used. |
-| `budgets` | `id, &categoryId` | Monthly limit per category; `categoryId = "__overall__"` for the overall budget. |
-| `goals` | `id` | Savings goals: target, optional target date. |
-| `goalContributions` | `id, goalId, date` | Positive = contribution, negative = withdrawal from the goal. |
-| `investments` | `id, type` | Name, type, notes. |
-| `investmentFlows` | `id, investmentId, date` | contribution / withdrawal (+ optional recorded realised gain). |
-| `investmentValuations` | `id, investmentId, date` | Manual value snapshots. Current value = latest snapshot. |
-| `balanceItems` | `id, kind` | Assets & liabilities (cash, property, vehicle / credit card, loan…). |
-| `balanceValuations` | `id, itemId, date` | Value history → net worth trend. |
-| `opportunities` | `id, status` | Saved side-income ideas + status + notes + estimated revenue. |
-| `settings` | `key` | Currency, backup reminder interval, last backup, etc. |
+| `recurring` | `id, kind` | Income sources and recurring expenses: name, amount, frequency, startDate (schedule anchor), category, essential, notes, active, previousAmountCents/amountChangedOn (last change). |
+| `transactions` | `id, kind, date, categoryId, recurringId, opportunityId, [kind+date], [recurringId+occurrence]` | Three uses only: a confirmation of a scheduled occurrence (`recurringId` + `occurrence`), occasional additional income (income, no `recurringId`), and opportunity income/costs (`opportunityId`). |
+| `categories` | `id, kind, name` | Expense categories (defaults + custom). |
+| `opportunities` | `id, status` | Saved ideas: catalogue key or custom fields, status, notes. |
+| `settings` | `key` | Backup reminder, last backup, everyday-spending estimate, skills. |
 | `backupLog` | `id, createdAt` | History of exports. |
+| Legacy tables | unchanged | `budgets`, `goals`, `goalContributions`, `investments`, `investmentFlows`, `investmentValuations`, `balanceItems`, `balanceValuations`: kept, backed up, removable only from Settings with typed confirmation. |
 
-Relationships: transaction → category, → recurring rule, → opportunity (actual side income/costs).
-Goal contributions → goal. Flows/valuations → investment. Valuations → balance item.
+## 3. Migration v1 → v2 (`lib/migrate.ts`)
 
-**Versioning:** `db.version(1).stores(...)`. Future changes add `db.version(n).stores(...).upgrade(tx => …)`.
-Backups carry `schemaVersion`; `lib/backup.ts` has a `migrateBackup()` chain so old backup files
-upgrade before validation.
+One pure function, `migrateV1toV2`, used by both the Dexie `version(2).upgrade` and backup restore:
 
-## 3. Calculations (`src/lib/calc.ts`, all integer cents)
+- Recurring rules drop the stored `nextIndex`/`nextDueDate`; schedules are derived from `startDate`.
+- Each rule's existing linked transactions (sorted by date) get `occurrence` = the matching
+  scheduled date, so history stays attached.
+- Opportunity statuses: planned → planning; active → earning if it has linked income, else
+  in progress; completed → earning if it has income, else abandoned with a note recording
+  the earlier status.
+- Missing default categories are added. Nothing is deleted. Running it twice changes nothing.
 
-- **Net savings** = Σ income − Σ expenses in the period. Transfers are excluded from both.
-- **Savings rate** = net savings / income × 100; returns `null` when income is 0 (shown as "—").
-- **Budget remaining** = budget − actual spending in category for the month (negative = over).
-- **Net contributions** = Σ contributions − Σ withdrawals.
-- **Total return %** = (current value − net contributions) / net contributions × 100; `null` when net
-  contributions ≤ 0.
-- **Total gain** = current value − net contributions. **Realised gain** = sum of gains the user
-  records on withdrawals. **Unrealised** = total gain − realised.
-- **Net worth** = assets + investment values − liabilities.
-- **No double counting:** moving money into savings goals or investments is *not* an expense; it
-  is an allocation of net savings. There is no "Investments" expense category. Transfers between
-  accounts use `kind: "transfer"` and are ignored by income/expense totals.
-- **Recurring:** occurrence *n* = start + n × frequency, always computed from the start date so
-  31st-of-month rules don't drift. Monthly equivalent: weekly ×52/12, fortnightly ×26/12,
-  quarterly ÷3, yearly ÷12 (rounded to the cent).
-- **Goal projection:** required/month = ceil(remaining / months left); pace = average contributions
-  over the last 3 months → projected completion month.
-- **Savings capacity:** average and lowest monthly surplus over the last complete months with data.
+## 4. Calculations (`lib/recurring.ts`, `lib/cashflow.ts`)
 
-## 4. Backup & restore
+- Occurrence *n* = start + n × frequency, always from the start date so month-end dates don't drift.
+- Annual = amount × {weekly 52, fortnightly 26, monthly 12, quarterly 4, annually 1};
+  monthly equivalent = round(annual ÷ 12). Totals sum exact annual amounts before dividing.
+- Paused rules are excluded everywhere. Confirmations never add to totals (no double counting).
+- Left after commitments = monthly income − monthly expenses; committed % = expenses ÷ income;
+  savings capacity = remaining − everyday-spending estimate (null without an estimate).
+- Income breakdown adds "Additional income (12-month average)" = last 12 months' extra income ÷ 12.
+- Month projection walks real occurrences in date order from R0 on the 1st, returning the running
+  position, month-end position and lowest point (with date).
+- "High cost" = an active expense costing ≥ 10% of monthly income. "Changed" = amount changed in
+  the last 12 months.
+- Opportunity results: revenue, direct costs, profit from transactions linked to it.
 
-- **Export:** `{ app: "ledgerline", schemaVersion, exportedAt, recordCounts, data: { …every table } }`.
-  Logged in `backupLog`; updates "last backup".
-- **Restore:** parse JSON → check `app` and `schemaVersion` (reject newer, migrate older) → Zod
-  validates every record → duplicate analysis: same id identical (skip), same id different
-  (conflict), different id but same date+amount+name+kind (likely duplicate) → preview → user
-  picks **Merge** (adds new records, keeps existing on conflict, optionally skips likely
-  duplicates) or **Replace** (typed confirmation, offers a safety export first). All writes run in
-  one Dexie `rw` transaction across every table: all-or-nothing.
-- **CSV:** transactions export, plus every report table.
-- **Reminders:** banner when never backed up (and data exists) or last backup older than the
-  chosen interval (default 14 days). `navigator.storage.persist()` requested to lower eviction risk.
+## 5. Insights (`lib/insights.ts`)
 
-## 5. Limitations
+Deterministic rules over stored data only; each returns a title, explanation and the data it used:
+no income recorded, over-committed, high commitment share (≥ 50% info, ≥ 70% warning),
+non-essential items, recent increases, shortfall before payday (projection dips below zero),
+income concentration (≥ 80% from one source), opportunity profit or loss. No claims about
+spending the app doesn't track.
 
-- IndexedDB is per browser profile and per origin: no sync between devices or between
-  `localhost` and the Vercel URL. Backups are the only way to move data.
-- Not encrypted. Anyone with access to the browser profile can read it.
-- Clearing site data, uninstalling the browser or losing the device without a backup loses data.
-  Safari may evict storage for sites not visited in ~7 days unless installed as a PWA.
-- Investment values are manual, not live prices.
-- Budgets are standing monthly limits; changing one changes historical comparisons.
-- Insights are rule-based heuristics, not financial advice.
+## 6. Opportunity ranking (`lib/opportunities.ts`)
 
-## 6. Implementation order
+Ten catalogue items, each scored 1–5 on investment, speed, profit, ease, side-job fit and
+recurring potential, plus skill fit = 1 + 4 × (matched ÷ required skills) against the skills set
+in Settings. Weighted (skill fit 2, speed/profit/side fit/recurring 1.5, investment/ease 1) and
+scaled to 0–100.
 
-1. Foundation: tooling, strict TS, design tokens, UI kit, layout, Dexie schema, money/date utils + tests.
-2. Core: categories, transactions (income/expense/transfer), recurring rules, dashboard.
-3. Planning: budgets + savings capacity, goals, investments, assets/liabilities, net worth.
-4. Intelligence: insights engine (+ tests), opportunities catalogue and tracking.
-5. Reliability: reports, CSV, JSON backup/restore (+ tests), reminders, clear data, demo mode, PWA.
-6. Production build, browser verification, Vercel config, docs.
+## 7. Backup & restore
+
+- **Export:** `{ app: "ledgerline", schemaVersion, exportedAt, recordCounts, data: { …every table } }`,
+  including legacy tables.
+- **Restore:** check app and version (reject newer, migrate older through `migrateBackup`) → Zod
+  validates every record → duplicate analysis → preview → Merge or Replace (typed confirmation,
+  safety export offered). All writes in one transaction: all-or-nothing.
+
+## 8. Limitations
+
+- Per browser profile and origin; no sync. Not encrypted.
+- Projections assume items are paid on schedule; they are not a bank balance.
+- Opportunity figures are rough ranges, not promises. Recommendations are not financial advice.

@@ -15,6 +15,11 @@ const stamps = { createdAt: timestamp, updatedAt: timestamp }
 export const PAYMENT_METHODS = ['Debit card', 'Credit card', 'Cash', 'EFT', 'Debit order', 'Mobile payment', 'Other'] as const
 export const TX_KINDS = ['income', 'expense', 'transfer'] as const
 
+/**
+ * Transactions now hold only three things: confirmations of a scheduled recurring payment
+ * (recurringId + occurrence), occasional additional income (income without recurringId), and
+ * income/costs linked to an income opportunity. Older day-to-day records are kept as legacy data.
+ */
 export const transactionSchema = z.object({
   id,
   kind: z.enum(TX_KINDS),
@@ -26,6 +31,8 @@ export const transactionSchema = z.object({
   paymentMethod: z.enum(PAYMENT_METHODS).optional(),
   essential: z.boolean().optional(),
   recurringId: id.optional(),
+  /** The scheduled date this transaction confirms (with recurringId). One confirmation per occurrence. */
+  occurrence: isoDate.optional(),
   opportunityId: id.optional(),
   transferFrom: text(80).optional(),
   transferTo: text(80).optional(),
@@ -37,15 +44,17 @@ export const recurringSchema = z.object({
   kind: z.enum(['income', 'expense']),
   name: text(120).min(1),
   amountCents: cents.positive(),
-  categoryId: text(100),
+  categoryId: text(100), // '' for income sources
   frequency: z.enum(FREQUENCIES),
+  /** Schedule anchor: every occurrence is computed from this date, so nothing needs confirming to keep projecting. */
   startDate: isoDate,
-  nextIndex: z.number().int().nonnegative(),
-  nextDueDate: isoDate,
   active: z.boolean(),
   description: text(1000).optional(),
   paymentMethod: z.enum(PAYMENT_METHODS).optional(),
   essential: z.boolean().optional(),
+  /** Set automatically when the amount is edited, so changes can be shown without a history table. */
+  previousAmountCents: cents.positive().optional(),
+  amountChangedOn: isoDate.optional(),
   ...stamps,
 })
 
@@ -60,6 +69,7 @@ export const categorySchema = z.object({
   ...stamps,
 })
 
+// ── Legacy tables: no longer shown, kept so existing records survive and stay in backups ──
 export const OVERALL_BUDGET = '__overall__'
 export const budgetSchema = z.object({ id, categoryId: text(100), amountCents: cents, ...stamps })
 
@@ -104,7 +114,7 @@ export const balanceItemSchema = z.object({
 })
 export const balanceValuationSchema = z.object({ id, itemId: id, valueCents: cents, date: isoDate, ...stamps })
 
-export const OPPORTUNITY_STATUSES = ['researching', 'planned', 'active', 'completed'] as const
+export const OPPORTUNITY_STATUSES = ['researching', 'planning', 'in-progress', 'earning', 'abandoned'] as const
 export const opportunitySchema = z.object({
   id,
   catalogKey: text(60).optional(),

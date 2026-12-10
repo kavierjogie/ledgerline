@@ -1,72 +1,93 @@
 import { useMemo } from 'react'
 import { Briefcase, Plus } from 'lucide-react'
-import { Amount, PageHeader, PeriodControl, Stat } from '@/components/common'
+import { Amount, PageHeader, Stat } from '@/components/common'
 import { Button, Card, CardBody, CardHeader } from '@/components/ui'
-import { BarList, MoneyLineChart } from '@/components/charts'
-import { TransactionTable, useTransactionDialog } from '@/components/transactions'
-import { useCategories, useRecurring, useTransactions } from '@/hooks/data'
-import { byCategory, monthlySeries } from '@/lib/calc'
-import { formatMonth, lastMonths } from '@/lib/dates'
-import { formatPct, pct } from '@/lib/money'
-import { monthlyEquivalent } from '@/lib/recurring'
-import { useUI } from '@/lib/store'
+import { EntryList, RuleList, useEntryDialog, useRuleDialog } from '@/components/recurring'
+import { useOpportunities, useRecurring, useTransactions } from '@/hooks/data'
+import { additionalIncomeBetween, incomeBreakdown, isAdditionalIncome, nextDate, summarise, twelveMonthsFrom } from '@/lib/cashflow'
+import { today } from '@/lib/dates'
+import { formatMoney, formatPct } from '@/lib/money'
 
 export default function Income() {
-  const period = useUI((s) => s.period)
-  const txs = useTransactions()
   const rules = useRecurring()
-  const cats = useCategories()
-  const d = useTransactionDialog('income', true)
+  const txs = useTransactions()
+  const opps = useOpportunities()
+  const sources = useRuleDialog('income')
+  const entries = useEntryDialog()
+  const t = today()
 
-  const incomeTxs = useMemo(() => txs.filter((t) => t.kind === 'income'), [txs])
-  const byCat = useMemo(() => byCategory(txs, 'income', period.start, period.end), [txs, period])
-  const total = [...byCat.values()].reduce((a, b) => a + b, 0)
-  const top = [...byCat].sort((a, b) => b[1] - a[1])[0]
-  const topShare = top ? pct(top[1], total) : null
-  const series = useMemo(() => monthlySeries(txs, lastMonths(period.end, 12)), [txs, period])
-  const expectedMonthly = rules.filter((r) => r.active && r.kind === 'income').reduce((a, r) => a + monthlyEquivalent(r.amountCents, r.frequency), 0)
+  const income = useMemo(() => rules.filter((r) => r.kind === 'income').sort((a, b) => Number(b.active) - Number(a.active) || nextDate(a, t).localeCompare(nextDate(b, t))), [rules, t])
+  const s = useMemo(() => summarise(rules), [rules])
+  const shares = useMemo(() => incomeBreakdown(rules, txs, t), [rules, txs, t])
+  const extra = useMemo(() => txs.filter(isAdditionalIncome), [txs])
+  const extra12 = additionalIncomeBetween(txs, twelveMonthsFrom(t), t)
+  const top = shares[0]
 
   return (
     <>
-      <PageHeader title="Income" description="Where your money comes from, and how dependent you are on one source." actions={<><PeriodControl /><Button onClick={() => d.add('income')}><Plus />Add income</Button></>} />
-      {d.dialog}
+      <PageHeader title="Income" description="Your regular income sources, plus occasional extra income when it happens. Update an amount when it changes; nothing else needs maintaining." actions={<Button onClick={sources.add}><Plus />Add income source</Button>} />
+      {sources.dialog}
+      {entries.dialog}
+
       <Card className="mb-6">
         <CardBody className="grid grid-cols-2 gap-6 pt-5 lg:grid-cols-4">
-          <Stat label={`Income, ${period.label}`} value={<Amount cents={total} />} />
-          <Stat label="Sources (categories)" value={byCat.size} />
-          <Stat label="Largest source" value={top ? cats.name(top[0]) : '—'} sub={top ? `${formatPct(topShare, 0)} of income` : undefined} />
-          <Stat label="Recurring income" value={<Amount cents={expectedMonthly} />} sub="Expected per month from schedules" />
+          <Stat label="Expected monthly income" value={<Amount cents={s.monthlyIncome} />} sub="From active income sources" />
+          <Stat label="Expected annual income" value={<Amount cents={s.annualIncome} />} />
+          <Stat label="Largest source" value={top ? formatPct(top.share, 0) : '—'} sub={top ? `of income comes from ${top.name}` : 'No income yet'} />
+          <Stat label="Additional income" value={<Amount cents={extra12} />} sub="Recorded in the last 12 months" />
         </CardBody>
       </Card>
 
-      {top && topShare !== null && topShare >= 85 ? (
+      {top && top.share !== null && top.share >= 80 && s.monthlyIncome > 0 ? (
         <Card className="mb-6 border-accent/40 bg-accent-soft/40">
           <CardBody className="flex flex-wrap items-center justify-between gap-4 pt-5">
             <div className="flex items-start gap-3">
               <Briefcase className="mt-0.5 size-5 text-accent" />
               <div>
-                <p className="font-medium">{formatPct(topShare, 0)} of this period's income comes from {cats.name(top[0])}.</p>
-                <p className="text-sm text-muted">A second, smaller income stream reduces the impact if that source changes. Your development skills open several low-cost options.</p>
+                <p className="font-medium">You depend on {top.name} for {formatPct(top.share, 0)} of your income.</p>
+                <p className="text-sm text-muted">A small second stream that uses your development skills would reduce the impact if it changes.</p>
               </div>
             </div>
-            <Button variant="outline" asChild><a href="#/opportunities">Explore income opportunities</a></Button>
+            <Button variant="outline" asChild><a href="#/opportunities">See income opportunities</a></Button>
           </CardBody>
         </Card>
       ) : null}
 
-      <div className="mb-6 grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title="Income over time" description="Last 12 months" />
-          <CardBody><MoneyLineChart label="Income" data={series.map((r) => ({ label: formatMonth(r.period.start, true), value: r.income }))} /></CardBody>
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="min-w-0 lg:col-span-3">
+          <CardHeader title="Income sources" description="Projected automatically from each next payment date and frequency." />
+          <CardBody className="px-0 pb-1 pt-2">
+            <RuleList rules={income} kind="income" monthlyIncome={s.monthlyIncome} onEdit={sources.edit}
+              emptyText={<>No income sources yet. <button className="text-accent underline cursor-pointer" onClick={sources.add}>Add your salary</button> to get started.</>} />
+          </CardBody>
         </Card>
-        <Card>
-          <CardHeader title="By category" description={period.label} />
-          <CardBody><BarList items={[...byCat].map(([id, cents]) => ({ key: id, name: cats.name(id), cents, color: cats.color(id) }))} emptyText="No income in this period." /></CardBody>
-        </Card>
-      </div>
 
-      <h2 className="mb-3 text-[15px] font-semibold">All income</h2>
-      <TransactionTable transactions={incomeTxs} fixedKind="income" onEdit={d.edit} emptyAction={<Button onClick={() => d.add('income')}><Plus />Add income</Button>} />
+        <div className="grid min-w-0 grid-cols-1 content-start gap-6 lg:col-span-2">
+          <Card>
+            <CardHeader title="Breakdown" description="Share of monthly income by source" />
+            <CardBody>
+              {shares.length ? (
+                <ul className="grid gap-2 text-sm">
+                  {shares.map((x) => (
+                    <li key={x.id} className="flex items-baseline justify-between gap-3">
+                      <span className="truncate">{x.name}</span>
+                      <span className="num shrink-0"><span className="font-medium">{formatMoney(x.monthly)}</span><span className="ml-2 inline-block w-10 text-right text-xs text-muted">{formatPct(x.share, 0)}</span></span>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="py-4 text-center text-sm text-muted">No income yet.</p>}
+            </CardBody>
+          </Card>
+
+          <Card>
+            <CardHeader title="Additional income" description="Occasional payments, such as a freelance job. Not part of expected income." action={<Button size="sm" variant="outline" onClick={() => entries.add('income')}><Plus />Record</Button>} />
+            <CardBody className="pt-1">
+              <EntryList entries={extra.slice(0, 12)} onEdit={entries.edit} opportunityName={(id) => opps.find((o) => o.id === id)?.name} emptyText="Nothing recorded. Add a payment only when one comes in." />
+              {extra.length > 12 ? <p className="pt-2 text-xs text-muted">Showing the latest 12 of {extra.length}.</p> : null}
+            </CardBody>
+          </Card>
+        </div>
+      </div>
     </>
   )
 }

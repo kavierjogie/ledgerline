@@ -1,8 +1,5 @@
 import * as React from 'react'
-import {
-  ArrowLeftRight, BarChart3, Briefcase, Gauge, Lightbulb, Menu, PiggyBank, Settings, TrendingDown,
-  TrendingUp, Wallet, X, LineChart, FlaskConical, ShieldAlert,
-} from 'lucide-react'
+import { Briefcase, FlaskConical, Gauge, Menu, Repeat, Settings, ShieldAlert, TrendingUp, X } from 'lucide-react'
 import { navigate, type Route } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Button } from './ui'
@@ -12,15 +9,9 @@ import { differenceInCalendarDays } from 'date-fns'
 
 const NAV: { route: Route; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: Gauge },
-  { route: 'transactions', label: 'Transactions', icon: ArrowLeftRight },
   { route: 'income', label: 'Income', icon: TrendingUp },
-  { route: 'expenses', label: 'Expenses', icon: TrendingDown },
-  { route: 'budgets', label: 'Budgets', icon: Wallet },
-  { route: 'goals', label: 'Savings goals', icon: PiggyBank },
-  { route: 'investments', label: 'Investments', icon: LineChart },
-  { route: 'insights', label: 'Financial insights', icon: Lightbulb },
+  { route: 'expenses', label: 'Recurring expenses', icon: Repeat },
   { route: 'opportunities', label: 'Income opportunities', icon: Briefcase },
-  { route: 'reports', label: 'Reports', icon: BarChart3 },
   { route: 'settings', label: 'Settings', icon: Settings },
 ]
 export const routeLabel = (r: Route) => NAV.find((n) => n.route === r)?.label ?? ''

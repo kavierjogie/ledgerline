@@ -1,22 +1,22 @@
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { AlertTriangle, Archive, Download, FlaskConical, HardDrive, Pencil, Plus, RotateCcw, Trash2, Upload } from 'lucide-react'
-import { CategoryDot, PageHeader, Row } from '@/components/common'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { CategoryDot, MoneyInput, PageHeader, Row } from '@/components/common'
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, NativeSelect, Segmented, Switch } from '@/components/ui'
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog'
-import { useBackupLog, useCategories, useOpportunities, useRecordCount, useSettings, useTransactions } from '@/hooks/data'
+import { useBackupLog, useCategories, useEverydaySpending, useRecordCount, useSettings, useSkills } from '@/hooks/data'
 import { db, isDemoMode, newId, nowISO, resetDemoData, setDemoMode, SCHEMA_VERSION } from '@/db/db'
-import { removeCategory, saveCategory, setSetting } from '@/db/repo'
+import { deleteLegacyData, legacyCounts, removeCategory, saveCategory, setSetting } from '@/db/repo'
 import { CATEGORY_COLORS } from '@/db/defaults'
 import type { Category } from '@/db/schema'
 import { analyseRestore, applyRestore, backupRecordCount, clearAllData, createBackup, parseBackup, readAll, type BackupFile, type RestoreAnalysis, type RestoreStrategy } from '@/lib/backup'
-import { transactionsCSV } from '@/lib/csv'
-import { formatTimestamp, today } from '@/lib/dates'
+import { formatTimestamp } from '@/lib/dates'
+import { SKILLS, type Skill } from '@/lib/opportunities'
+import { formatMoney, type Cents } from '@/lib/money'
 import { getTheme, setTheme, type Theme } from '@/lib/store'
 import { downloadText } from '@/lib/utils'
 import { differenceInCalendarDays } from 'date-fns'
-
-const CURRENCIES = [['ZAR', 'South African rand (R)'], ['USD', 'US dollar ($)'], ['EUR', 'Euro (€)'], ['GBP', 'British pound (£)'], ['BWP', 'Botswana pula (P)'], ['NAD', 'Namibian dollar (N$)']] as const
 
 /** Downloads a full JSON backup and records it. Shared by the backup button and pre-delete safety exports. */
 export async function downloadBackup() {
@@ -33,13 +33,16 @@ export async function downloadBackup() {
 export default function Settings() {
   return (
     <>
-      <PageHeader title="Settings" description="Backups, data, categories and preferences." />
+      <PageHeader title="Settings" description="Backups, your estimates and skills, categories and preferences." />
       <div className="grid gap-6">
         <BackupSection />
-        <PrivacySection />
+        <PlanningSection />
+        <SkillsSection />
         <CategoriesSection />
         <PreferencesSection />
+        <PrivacySection />
         <DemoSection />
+        <LegacySection />
         <DangerSection />
         <AboutSection />
       </div>
@@ -50,9 +53,6 @@ export default function Settings() {
 function BackupSection() {
   const settings = useSettings()
   const log = useBackupLog()
-  const txs = useTransactions()
-  const cats = useCategories()
-  const opps = useOpportunities()
   const fileRef = useRef<HTMLInputElement>(null)
   const [restore, setRestore] = useState<{ backup: BackupFile; warnings: string[]; analysis: RestoreAnalysis; fileName: string } | null>(null)
   const [errors, setErrors] = useState<string[] | null>(null)
@@ -81,7 +81,6 @@ function BackupSection() {
         <div className="flex flex-wrap gap-2">
           <Button onClick={() => void downloadBackup()}><Download />Download full backup (JSON)</Button>
           <Button variant="outline" onClick={() => fileRef.current?.click()}><Upload />Restore from backup…</Button>
-          <Button variant="outline" disabled={!txs.length} onClick={() => downloadText(`ledgerline-transactions-${today()}.csv`, transactionsCSV(txs, cats.name, (id) => opps.find((o) => o.id === id)?.name ?? ''), 'text/csv')}><Download />Export transactions (CSV)</Button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
         </div>
         <div className="mt-5 grid gap-6 md:grid-cols-2">
@@ -196,19 +195,19 @@ function CategoriesSection() {
   const cats = useCategories()
   const [editing, setEditing] = useState<Partial<Category> | null>(null)
   const [toRemove, setToRemove] = useState<Category | null>(null)
-  const list = (kind: 'income' | 'expense') => (
+  const list = (kind: 'expense') => (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[13px] font-medium">{kind === 'income' ? 'Income' : 'Expense'} categories</p>
-        <Button size="sm" variant="outline" onClick={() => setEditing({ kind, color: CATEGORY_COLORS[0], essentialDefault: kind === 'expense' ? false : undefined })}><Plus />Add</Button>
+        <p className="text-[13px] font-medium">Expense categories</p>
+        <Button size="sm" variant="outline" onClick={() => setEditing({ kind, color: CATEGORY_COLORS[0], essentialDefault: false })}><Plus />Add</Button>
       </div>
       <ul className="divide-y divide-border rounded-md border border-border">
-        {(kind === 'income' ? cats.income : cats.expense).map((c) => (
+        {cats.expense.map((c) => (
           <li key={c.id} className={`flex items-center gap-2 px-3 py-1.5 text-sm ${c.archived ? 'opacity-60' : ''}`}>
             <CategoryDot color={c.color} />
             <span className="flex-1">{c.name}</span>
             {c.archived ? <Badge>Archived</Badge> : null}
-            {kind === 'expense' && c.essentialDefault ? <Badge>Essential</Badge> : null}
+            {c.essentialDefault ? <Badge>Essential</Badge> : null}
             <Button size="icon-sm" variant="ghost" aria-label={`Edit ${c.name}`} onClick={() => setEditing(c)}><Pencil /></Button>
             {c.archived
               ? <Button size="icon-sm" variant="ghost" aria-label={`Restore ${c.name}`} title="Restore" onClick={() => saveCategory({ ...c, archived: false })}><RotateCcw /></Button>
@@ -221,8 +220,8 @@ function CategoriesSection() {
   const valid = !!editing?.name?.trim()
   return (
     <Card>
-      <CardHeader title="Categories" description="Add your own or rename the defaults. Categories in use are archived rather than deleted, so past records keep their meaning." />
-      <CardBody className="grid gap-6 md:grid-cols-2">{list('income')}{list('expense')}</CardBody>
+      <CardHeader title="Expense categories" description="Used to group recurring expenses. Categories in use are archived rather than deleted." />
+      <CardBody className="max-w-xl">{list('expense')}</CardBody>
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)} size="sm" title={editing?.id ? 'Edit category' : 'New category'}
         footer={<><Button variant="outline" onClick={() => setEditing(null)}>Cancel</Button><Button disabled={!valid} onClick={async () => {
           if (!editing || !valid) return
@@ -253,22 +252,87 @@ function CategoriesSection() {
 }
 
 function PreferencesSection() {
-  const settings = useSettings()
   const [theme, setThemeState] = useState<Theme>(getTheme())
-  const currency = typeof settings?.currency === 'string' ? settings.currency : 'ZAR'
   return (
     <Card>
-      <CardHeader title="Preferences" />
-      <CardBody className="grid gap-6 md:grid-cols-2">
+      <CardHeader title="Appearance" description="Amounts are always in South African rand (ZAR), dates as DD/MM/YYYY, in Africa/Johannesburg time." />
+      <CardBody>
         <Field label="Theme">
           <Segmented label="Theme" value={theme} onChange={(t) => { setTheme(t); setThemeState(t) }} options={[{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }, { value: 'system', label: 'System' }]} />
         </Field>
-        <Field label="Currency" htmlFor="currency" hint="Changes how amounts are displayed. Amounts are not converted.">
-          <NativeSelect id="currency" value={currency} onChange={async (e) => { await setSetting('currency', e.target.value); toast.success('Currency updated') }}>
-            {CURRENCIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-          </NativeSelect>
-        </Field>
       </CardBody>
+    </Card>
+  )
+}
+
+function PlanningSection() {
+  const current = useEverydaySpending()
+  const [value, setValue] = useState<Cents | null>(current)
+  const [k, setK] = useState(current)
+  if (k !== current) { setK(current); setValue(current) }
+  return (
+    <Card>
+      <CardHeader title="Everyday spending estimate" description="Ledgerline doesn't track day-to-day purchases. One rough monthly figure for groceries, fuel, eating out and similar lets the dashboard estimate how much you could save." />
+      <CardBody className="flex flex-wrap items-end gap-3">
+        <Field label="Estimated everyday spending per month" htmlFor="everyday" className="w-64" hint={current === null ? 'Not set: savings capacity shows as “—”.' : `Currently ${formatMoney(current)}.`}>
+          <MoneyInput id="everyday" value={value} allowZero onChange={setValue} />
+        </Field>
+        <Button disabled={value === null || value === current} onClick={async () => { await setSetting('everydaySpendingCents', value); toast.success('Estimate saved') }}>Save estimate</Button>
+        {current !== null ? <Button variant="ghost" onClick={async () => { await db.settings.delete('everydaySpendingCents'); setValue(null); toast.success('Estimate cleared') }}>Clear</Button> : null}
+      </CardBody>
+    </Card>
+  )
+}
+
+function SkillsSection() {
+  const skills = useSkills()
+  const toggle = async (s: Skill) => setSetting('skills', skills.includes(s) ? skills.filter((x) => x !== s) : [...skills, s])
+  return (
+    <Card>
+      <CardHeader title="Your skills" description="Income opportunities are ranked partly by how many of their required skills you have." />
+      <CardBody className="flex flex-wrap gap-2">
+        {SKILLS.map((s) => (
+          <button key={s} type="button" role="checkbox" aria-checked={skills.includes(s)} onClick={() => void toggle(s)}
+            className={`cursor-pointer rounded-full border px-3 py-1 text-[13px] transition-colors ${skills.includes(s) ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong text-muted hover:text-foreground'}`}>
+            {s}
+          </button>
+        ))}
+      </CardBody>
+    </Card>
+  )
+}
+
+function LegacySection() {
+  const counts = useLiveQuery(legacyCounts, [])
+  const [open, setOpen] = useState(false)
+  const [text, setText] = useState('')
+  if (!counts) return null
+  const LABELS: Record<keyof typeof counts, string> = {
+    transactions: 'Day-to-day transactions and transfers', budgets: 'Budgets', goals: 'Savings goals', goalContributions: 'Goal contributions',
+    investments: 'Investments', investmentFlows: 'Investment contributions and withdrawals', investmentValuations: 'Investment valuations',
+    balanceItems: 'Assets and debts', balanceValuations: 'Asset and debt values',
+  }
+  const rows = (Object.keys(LABELS) as (keyof typeof counts)[]).filter((k) => counts[k] > 0)
+  const total = rows.reduce((s, k) => s + counts[k], 0)
+  if (total === 0) return null
+  return (
+    <Card>
+      <CardHeader title="Data from removed features" description="Ledgerline no longer tracks individual transactions, budgets, goals, investments or net worth. Your existing records are kept untouched and included in every backup, but they aren't shown or used in any calculation." />
+      <CardBody>
+        <ul className="grid gap-x-8 text-sm sm:grid-cols-2">{rows.map((k) => <Row key={k} label={LABELS[k]}>{counts[k]}</Row>)}</ul>
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => void downloadBackup()}><Download />Download a backup with this data</Button>
+          <Button variant="ghost" className="text-negative" onClick={() => { setText(''); setOpen(true) }}><Trash2 />Delete these records…</Button>
+        </div>
+      </CardBody>
+      <ConfirmDialog open={open} onOpenChange={setOpen} title="Delete data from removed features?" confirmLabel="Delete permanently" confirmDisabled={text.trim().toUpperCase() !== 'DELETE'}
+        description={<>This permanently removes <strong>{total} records</strong> listed above. Your income, recurring expenses, confirmations, additional income and opportunities are not affected. Only a backup file can bring them back.</>}
+        onConfirm={async () => { await deleteLegacyData(); toast.success(`${total} older records deleted`); setOpen(false) }}>
+        <div className="grid gap-3">
+          <Button variant="outline" onClick={() => void downloadBackup()}><Download />Download a backup first</Button>
+          <Field label='Type "DELETE" to confirm' htmlFor="confirm-legacy"><Input id="confirm-legacy" value={text} onChange={(e) => setText(e.target.value)} autoComplete="off" /></Field>
+        </div>
+      </ConfirmDialog>
     </Card>
   )
 }
@@ -294,7 +358,7 @@ function DangerSection() {
   const count = useRecordCount() ?? 0
   return (
     <Card className="border-negative/40">
-      <CardHeader title="Clear all data" description={isDemoMode() ? 'Clears the demo database only.' : 'Permanently deletes every record in this browser: transactions, goals, investments, categories and settings.'} />
+      <CardHeader title="Clear all data" description={isDemoMode() ? 'Clears the demo database only.' : 'Permanently deletes every record in this browser: income, recurring expenses, opportunities, categories and settings.'} />
       <CardBody>
         <Button variant="destructive" onClick={() => { setText(''); setOpen(true) }}><Trash2 />Clear all data…</Button>
       </CardBody>
@@ -325,7 +389,7 @@ function AboutSection() {
         <Row label="Data version">{SCHEMA_VERSION}</Row>
         <Row label="Storage">IndexedDB (Dexie.js), this browser only</Row>
         <Row label="Time zone">Africa/Johannesburg</Row>
-        <p className="mt-2 text-muted sm:col-span-2">Insights are rule-based calculations on your own records, not financial advice.</p>
+        <p className="mt-2 text-muted sm:col-span-2">Recommendations are rule-based calculations on your own records, not financial advice. Opportunity figures are estimates, not guaranteed earnings.</p>
       </CardBody>
     </Card>
   )

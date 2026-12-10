@@ -1,9 +1,9 @@
 import * as React from 'react'
-import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { formatMoney, formatPct, type Cents } from '@/lib/money'
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
+import { formatMoney, type Cents } from '@/lib/money'
 import { cn } from '@/lib/utils'
-import type { MonthRow } from '@/lib/calc'
-import { formatMonth } from '@/lib/dates'
+import type { Projection } from '@/lib/cashflow'
+import { formatDate, type ISODate, type Period } from '@/lib/dates'
 
 /** Resolve CSS chart tokens (SVG attributes can't use var()). Re-reads when the theme class changes. */
 function useTokens() {
@@ -30,90 +30,53 @@ function TooltipBox({ title, rows }: { title: string; rows: { label: string; val
       {rows.map((r) => (
         <p key={r.label} className="flex items-center justify-between gap-4">
           <span className="inline-flex items-center gap-1.5 text-muted">{r.color ? <span className="size-2 rounded-sm" style={{ background: r.color }} /> : null}{r.label}</span>
-          <span className="num font-medium">{r.value}</span>
+          {r.value ? <span className="num font-medium">{r.value}</span> : null}
         </p>
       ))}
     </div>
   )
 }
 
-interface ChartRow { label: string; income: number; expenses: number; net: number; rate: number | null }
-const toRows = (rows: MonthRow[]): ChartRow[] => rows.map((r) => ({ label: formatMonth(r.period.start, true), income: r.income, expenses: r.expenses, net: r.net, rate: r.savingsRate }))
-
-export function IncomeExpenseChart({ rows, height = 260 }: { rows: MonthRow[]; height?: number }) {
+/**
+ * Step chart of the running position through a month: starts at R0 on the 1st and moves on each
+ * scheduled income or payment date.
+ */
+export function CashFlowChart({ projection, month, today, height = 220 }: { projection: Projection; month: Period; today: ISODate; height?: number }) {
   const t = useTokens()
-  const data = toRows(rows)
+  const data = React.useMemo(() => {
+    const days = Number(month.end.slice(8))
+    let i = 0, pos = 0
+    return Array.from({ length: days }, (_, k) => {
+      const date = `${month.start.slice(0, 8)}${String(k + 1).padStart(2, '0')}`
+      const items: string[] = []
+      while (i < projection.rows.length && projection.rows[i]!.date === date) {
+        const r = projection.rows[i++]!
+        pos = r.running
+        items.push(`${r.rule.name} ${r.signed > 0 ? '+' : '−'}${formatMoney(Math.abs(r.signed))}`)
+      }
+      return { day: k + 1, date, position: pos, items }
+    })
+  }, [projection, month])
+  const todayDay = today >= month.start && today <= month.end ? Number(today.slice(8)) : null
   return (
-    <div style={{ height }} role="img" aria-label="Bar chart of income and expenses per month">
+    <div style={{ height }} role="img" aria-label={`Step chart of your projected position through ${month.label}, ending at ${formatMoney(projection.net)}`}>
       <ResponsiveContainer width="100%" height="100%">
-        <BarChart data={data} barGap={2} barCategoryGap="28%" margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
+        <AreaChart data={data} margin={{ top: 8, right: 8, left: 4, bottom: 0 }}>
           <CartesianGrid vertical={false} stroke={t.grid} />
-          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: t.border }} tick={{ fill: t.muted, fontSize: 12 }} />
-          <YAxis tickFormatter={(v: number) => axisMoney(v)} width={64} tickLine={false} axisLine={false} tick={{ fill: t.muted, fontSize: 12 }} />
-          <Tooltip
-            cursor={{ fill: t.grid, opacity: 0.5 }}
-            content={({ active, payload }) => {
-              const p = payload?.[0]?.payload as ChartRow | undefined
-              if (!active || !p) return null
-              return <TooltipBox title={p.label} rows={[
-                { label: 'Income', value: formatMoney(p.income), color: t.income },
-                { label: 'Expenses', value: formatMoney(p.expenses), color: t.expense },
-                { label: 'Net savings', value: formatMoney(p.net) },
-              ]} />
-            }}
-          />
-          <Legend itemSorter={null} iconType="square" iconSize={10} wrapperStyle={{ fontSize: 12, color: t.muted, paddingTop: 4 }} />
-          <Bar dataKey="income" name="Income" fill={t.income} radius={[4, 4, 0, 0]} maxBarSize={28} />
-          <Bar dataKey="expenses" name="Expenses" fill={t.expense} radius={[4, 4, 0, 0]} maxBarSize={28} />
-        </BarChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
-export function SavingsTrendChart({ rows, height = 220 }: { rows: MonthRow[]; height?: number }) {
-  const t = useTokens()
-  const data = toRows(rows)
-  return (
-    <div style={{ height }} role="img" aria-label="Line chart of net savings per month">
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke={t.grid} />
-          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: t.border }} tick={{ fill: t.muted, fontSize: 12 }} />
+          <XAxis dataKey="day" tickLine={false} axisLine={{ stroke: t.border }} tick={{ fill: t.muted, fontSize: 12 }} interval="preserveStartEnd" minTickGap={16} />
           <YAxis tickFormatter={(v: number) => axisMoney(v)} width={64} tickLine={false} axisLine={false} tick={{ fill: t.muted, fontSize: 12 }} />
           <ReferenceLine y={0} stroke={t.muted} strokeDasharray="3 3" />
+          {todayDay ? <ReferenceLine x={todayDay} stroke={t.accent} strokeDasharray="2 3" label={{ value: 'Today', position: 'insideTopLeft', fill: t.muted, fontSize: 11 }} /> : null}
           <Tooltip
             cursor={{ stroke: t.muted }}
             content={({ active, payload }) => {
-              const p = payload?.[0]?.payload as ChartRow | undefined
+              const p = payload?.[0]?.payload as (typeof data)[number] | undefined
               if (!active || !p) return null
-              return <TooltipBox title={p.label} rows={[{ label: 'Net savings', value: formatMoney(p.net), color: t.net }, { label: 'Savings rate', value: formatPct(p.rate) }]} />
+              return <TooltipBox title={formatDate(p.date)} rows={[{ label: 'Position', value: formatMoney(p.position), color: t.accent }, ...p.items.map((x) => ({ label: x, value: '' }))]} />
             }}
           />
-          <Line type="linear" dataKey="net" name="Net savings" stroke={t.net} strokeWidth={2} dot={{ r: 4, fill: t.net, stroke: t.surface, strokeWidth: 2 }} activeDot={{ r: 5 }} />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
-  )
-}
-
-/** Generic single-series money line (net worth, portfolio value). */
-export function MoneyLineChart({ data, label, height = 240 }: { data: { label: string; value: Cents }[]; label: string; height?: number }) {
-  const t = useTokens()
-  return (
-    <div style={{ height }} role="img" aria-label={`Line chart of ${label}`}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={data} margin={{ top: 8, right: 12, left: 4, bottom: 0 }}>
-          <CartesianGrid vertical={false} stroke={t.grid} />
-          <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: t.border }} tick={{ fill: t.muted, fontSize: 12 }} />
-          <YAxis tickFormatter={(v: number) => axisMoney(v)} width={64} tickLine={false} axisLine={false} tick={{ fill: t.muted, fontSize: 12 }} />
-          <ReferenceLine y={0} stroke={t.muted} strokeDasharray="3 3" />
-          <Tooltip cursor={{ stroke: t.muted }} content={({ active, payload }) => {
-            const p = payload?.[0]?.payload as { label: string; value: number } | undefined
-            return active && p ? <TooltipBox title={p.label} rows={[{ label, value: formatMoney(p.value) }]} /> : null
-          }} />
-          <Line type="linear" dataKey="value" stroke={t.accent} strokeWidth={2} dot={{ r: 4, fill: t.accent, stroke: t.surface, strokeWidth: 2 }} />
-        </LineChart>
+          <Area type="stepAfter" dataKey="position" stroke={t.accent} strokeWidth={2} fill={t.accent} fillOpacity={0.12} isAnimationActive={false} />
+        </AreaChart>
       </ResponsiveContainer>
     </div>
   )
@@ -135,9 +98,9 @@ export function BarList({ items, total, max = 8, emptyText = 'No data for this p
   const peak = Math.max(...top.map((i) => i.cents), 1)
   const sum = total ?? sorted.reduce((a, i) => a + i.cents, 0)
   return (
-    <ul className="grid gap-3">
+    <ul className="grid grid-cols-1 gap-3">
       {top.map((i) => (
-        <li key={i.key} className="grid gap-1">
+        <li key={i.key} className="grid grid-cols-1 gap-1">
           <div className="flex items-baseline justify-between gap-3 text-sm">
             <span className="flex min-w-0 items-center gap-2">
               {i.color ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: i.color }} /> : null}

@@ -1,31 +1,24 @@
 # Ledgerline
 
-A private, offline-first personal finance app. Track income, expenses, budgets, savings goals, investments and net worth, get rule-based insights from your own records, and explore side-income opportunities. Built for South Africa (ZAR, DD/MM/YYYY, Africa/Johannesburg).
+A private, offline-first cash-flow and income-growth planner for one person with one main income. Record your income sources and recurring commitments once, see what's left each month, and plan realistic ways to earn more with the skills you already have. Built for South Africa (ZAR, DD/MM/YYYY, Africa/Johannesburg).
 
 **Your data never leaves your browser.** No account, no backend, no analytics. A strict Content-Security-Policy (`connect-src 'self'`) means the browser itself blocks any request to another server.
 
-## Features
+## Sections
 
-| Area | What works |
+| Section | What it does |
 |---|---|
-| Dashboard | Month / quarter / year views; income, expenses, net savings, savings rate, budget remaining, investments, net worth; income-split bar; income vs expenses and net-savings charts; category breakdown; recent transactions; upcoming recurring items; goal progress |
-| Transactions | Income, expenses and transfers (transfers never count as income or spending); search and filters (type, category, essential, date range); edit, delete; CSV export |
-| Recurring | Weekly to yearly schedules. Nothing posts automatically: each occurrence waits for you to record it (amount and date adjustable), skip, pause or delete |
-| Income | Totals and trends, source breakdown, dependency on a single source |
-| Expenses | Essential vs non-essential, category breakdown, month-on-month comparison with increases highlighted |
-| Budgets | Overall and per-category monthly limits, progress, overspend, planned vs actual, and a savings-capacity estimate from your own recent months |
-| Savings goals | Targets, dates, contributions and withdrawals, required monthly amount, your actual pace, projected completion, suggestions |
-| Investments | Contributions, withdrawals (with optional realised gain), manual valuations with history, return %, unrealised vs realised gains, allocation, value trend |
-| Net worth | Assets and liabilities with value history; investments included automatically; month-end trend |
-| Insights | 11 deterministic rules (category changes, subscriptions, shortfalls, extra savings, savings-rate trend, non-essential share, savings potential based on your own best month, unusual payments, budget overspend, income concentration, goal pace, fixed commitments). Each states what, why, action, impact (actual vs potential) and the data used. No claims without the data to support them |
-| Income opportunities | 9 curated ideas weighted toward software-development skills; save, set status, notes, your estimate; link real income and costs to see actual profit |
-| Reports | Monthly income, monthly expenses, savings, investment performance, category spending, net worth trend; CSV export and print |
-| Data | JSON backup (versioned), validated restore with merge or replace, duplicate detection, all-or-nothing writes, backup history and reminders, clear-all with typed confirmation, demo mode in a separate database |
-| App | Installable PWA, works offline, light / dark / system theme, responsive down to phone width |
+| Dashboard | Expected monthly income, recurring expenses, what's left after recurring commitments (clearly not a bank balance), committed %, an optional savings-capacity estimate, a step chart of this or next month's cash flow, upcoming payments, next income date, largest expenses, income breakdown, and rule-based recommendations |
+| Income | Income sources with amount, frequency (weekly to annually), payment date, description, active/paused. Monthly and annual totals, share per source, dependence on the main source. Occasional additional income can be logged without keeping a full transaction history |
+| Recurring expenses | Name, amount, category, frequency, next payment date, essential flag, notes, active/paused. Monthly equivalents, monthly and annual commitments, high-cost and recent-change highlights, upcoming payments marked *expected* until you optionally confirm them |
+| Income opportunities | Ten ideas ranked by fit with your skills, start-up cost, time to start, profitability, difficulty, fit alongside a job and recurring potential. Each shows the problem, target customer, first customer, ZAR pricing, potential revenue (not profit), difficulty, time and a first step. Track status (researching → planning → in progress → earning / abandoned), notes, and real income and direct costs to see actual profit |
+| Settings | Backup and restore, everyday-spending estimate, your skills, expense categories, theme, demo mode, data from removed features, clear all data |
+
+What it deliberately does **not** do: track individual purchases, category budgets, investments, net worth, savings goals or detailed reports. Insights only use data you entered, and say so.
 
 ## Stack
 
-React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS 4 · shadcn/ui-style components on Radix UI · Lucide icons · Dexie.js (IndexedDB) · Recharts · Zustand (UI state only) · Zod · date-fns · vite-plugin-pwa · Vitest + fake-indexeddb · Geist font (bundled locally).
+React 19 · TypeScript (strict) · Vite 8 · Tailwind CSS 4 · shadcn/ui-style components on Radix UI · Lucide icons · Dexie.js (IndexedDB) · Recharts · Zod · date-fns · vite-plugin-pwa · Vitest + fake-indexeddb · Geist font (bundled locally).
 
 ## Run locally
 
@@ -34,69 +27,62 @@ Requires Node.js 20 or newer.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # 56 unit tests: money, recurring, calculations, insights, backup/restore
+npm test           # unit tests: money, recurring, cash flow, insights, opportunities, migration, repo, backup
 npm run build      # production build to dist/
 npm run preview    # serve the production build
 ```
 
-To try it with sample data, click **Explore with demo data** on the dashboard (or Settings → Demo mode). Demo data lives in a separate database; exiting demo mode returns you to your real records untouched.
+To try it with sample data, use Settings → Demo mode. Demo data lives in a separate database; exiting demo mode returns you to your real records untouched.
 
 ## Deploy to Vercel
 
 1. Push this folder to a GitHub repository.
 2. On vercel.com, click **Add New… → Project**, then **Import** next to the repository.
-3. Vercel detects Vite from `vercel.json`. Leave the defaults (build `npm run build`, output `dist`) and click **Deploy**.
-4. Open the deployment URL, then install it: in Chrome, the install icon in the address bar; on iPhone, Share → **Add to Home Screen**.
+3. Leave the defaults (build `npm run build`, output `dist`) and click **Deploy**.
+4. Install it: in Chrome, the install icon in the address bar; on iPhone, Share → **Add to Home Screen**.
 
 No environment variables are needed. `vercel.json` sets the security headers and caching rules.
 
 ## Your data: read this
 
-- **Stored only in this browser, on this device.** It doesn't sync between your laptop and phone, or between browsers.
-- **Each web address has separate storage.** Data entered on `localhost` won't appear on your Vercel URL. Move it with Settings → Download full backup, then Restore from backup on the other one.
+- **Stored only in this browser, on this device.** It doesn't sync between devices or browsers.
+- **Each web address has separate storage.** Move data with Settings → Download full backup, then Restore from backup on the other one.
 - **Not encrypted.** Anyone with access to your browser profile can read it.
-- **You are responsible for backups.** Clearing site data, resetting the browser or losing the device without a backup loses everything. Keep backup files somewhere else (cloud storage, email to yourself). The app reminds you when your last backup is older than the interval you choose.
-- Safari can delete storage for sites you haven't visited in about 7 days. Installing the app to your home screen avoids this; the app also requests persistent storage (status shown in Settings).
+- **You are responsible for backups.** The app reminds you when your last backup is older than the interval you choose.
+- Safari can delete storage for sites you haven't visited in about 7 days. Installing the app avoids this.
 
 ## How the numbers work
 
-All money is stored as integer cents; no floating-point arithmetic touches amounts.
+All money is stored as integer cents.
 
-- Net savings = income − expenses (transfers excluded)
-- Savings rate = net savings ÷ income × 100, shown as "—" when income is zero
-- Budget remaining = budget − actual spending
-- Net contributions = contributions − withdrawals
-- Return = (current value − net contributions) ÷ net contributions × 100, "—" when net contributions ≤ 0
-- Unrealised gain = total gain − realised gains you recorded on withdrawals
-- Net worth = assets + investment values − liabilities
-- Moving money into a goal or investment is an allocation of savings, not an expense, so nothing is counted twice. Don't also record it as an expense.
+- Monthly equivalent = annual amount ÷ 12, where annual = amount × 52 (weekly), 26 (fortnightly), 12 (monthly), 4 (quarterly) or 1 (annually). R100 weekly ≈ R433,33/month; R1 200 quarterly = R400; R600 annually = R50.
+- Left after recurring commitments = monthly income − monthly recurring expenses. Paused items are excluded.
+- Committed % = recurring expenses ÷ income.
+- Savings capacity = left after commitments − your everyday-spending estimate (only shown once you enter one).
+- The month cash-flow chart uses actual payment dates, so a month with five weekly payments shows five.
+- Confirming a payment only marks it as happened; it never adds to the totals, so nothing is counted twice.
+- Opportunity profit = income recorded against it − direct costs recorded against it.
+
+## Upgrading from the earlier version
+
+Opening the app upgrades the database in place (schema v2). Recurring rules keep their history, confirmed occurrences are linked to their schedule, and opportunity statuses map to the new set. Data from removed features (budgets, goals, investments, net worth, individual transactions) is **kept**, still included in backups, and listed under Settings → Data from removed features, where you can download it or remove it with a typed confirmation. Older backup files are migrated on restore.
 
 ## Project structure
 
 ```
 src/
-  db/          Dexie database + version history, Zod schemas (types and backup validation), write helpers, default categories
-  lib/         Pure logic: money, dates, recurring, calc, insights, backup, csv, opportunities catalogue, demo data
-  components/  UI kit (components/ui), shell/navigation, charts, transaction form/table/recurring
-  pages/       One file per section
+  db/          Dexie database + versions, Zod schemas, write helpers, default categories
+  lib/         Pure logic: money, dates, recurring, cashflow, insights, opportunities, migrate, backup, demo data
+  components/  UI kit (components/ui), shell, charts, recurring item forms and lists
+  pages/       Dashboard, Income, Expenses, Opportunities, Settings
   test/        Vitest suites
-docs/ARCHITECTURE.md   Architecture, schema, calculation and backup design
+docs/ARCHITECTURE.md   Architecture, schema, calculations, migration and backup design
 ```
 
 ## Known limitations
 
-- No sync between devices (by design: no backend). Backups are the transfer mechanism.
-- Investment and asset values are entered manually; there are no live prices.
-- Budgets are standing monthly limits. Changing one also changes how past months compare against it.
-- Currency setting changes display only; amounts aren't converted, and there's no multi-currency per transaction.
-- No bank statement import yet; CSV is export-only.
-- The native date picker's display format follows your operating system's locale; the app shows DD/MM/YYYY beneath every date field and everywhere else.
-- Insights are rule-based heuristics, not financial advice.
-
-## Ideas for later
-
-- Import bank statement CSVs (FNB, Capitec, Standard Bank, Absa, Nedbank formats) with duplicate detection
-- Optional password-encrypted backups (Web Crypto, AES-GCM)
-- Budget history per month
-- Split transactions and per-account balances
-- Optional AI assistant: explicit opt-in, a preview of the exact summary to be shared (never raw transactions), sent through a serverless function that holds the API key
+- No sync between devices (by design). Backups are the transfer mechanism.
+- Projections assume recurring items are paid on schedule; they are not a bank balance.
+- Opportunity pricing and revenue are rough South African market ranges, not promises.
+- The native date picker's display format follows your operating system; the app shows DD/MM/YYYY everywhere else.
+- Recommendations are rule-based, not financial advice.

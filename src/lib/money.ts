@@ -1,29 +1,10 @@
 /** All money is integer cents. Never store or sum floats. */
 export type Cents = number
 
-let currencyCode = 'ZAR'
-const formatters = new Map<string, Intl.NumberFormat>()
-
-export function setCurrency(code: string) {
-  currencyCode = code
-}
-export function getCurrency() {
-  return currencyCode
-}
-
-function formatter(compact: boolean) {
-  const key = `${currencyCode}:${compact}`
-  let f = formatters.get(key)
-  if (!f) {
-    f = new Intl.NumberFormat('en-ZA', {
-      style: 'currency',
-      currency: currencyCode,
-      ...(compact ? { notation: 'compact', maximumFractionDigits: 1 } : {}),
-    })
-    formatters.set(key, f)
-  }
-  return f
-}
+/** South African rand, en-ZA conventions (R 1 234,56). */
+const full = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR' })
+const compactFmt = new Intl.NumberFormat('en-ZA', { style: 'currency', currency: 'ZAR', notation: 'compact', maximumFractionDigits: 1 })
+const formatter = (compact: boolean) => (compact ? compactFmt : full)
 
 /** R 1 234,56 (en-ZA convention). */
 export function formatMoney(cents: Cents, opts: { compact?: boolean; signed?: boolean } = {}) {
@@ -81,17 +62,12 @@ export function centsToDecimal(cents: Cents) {
   return `${sign}${Math.floor(a / 100)}.${String(a % 100).padStart(2, '0')}`
 }
 
-export function sumCents(values: Iterable<Cents>) {
-  let t = 0
-  for (const v of values) t += v
-  return t
-}
-
 /** Percentage as a float for display only. null when the base is 0. */
 export function pct(part: Cents, whole: Cents): number | null {
   return whole === 0 ? null : (part / whole) * 100
 }
 
+/** 35,7% (en-ZA decimal comma, matching amounts). */
 export function formatPct(p: number | null, digits = 1) {
-  return p === null || !Number.isFinite(p) ? '—' : `${p.toFixed(digits)}%`
+  return p === null || !Number.isFinite(p) ? '—' : `${new Intl.NumberFormat('en-ZA', { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(p)}%`
 }

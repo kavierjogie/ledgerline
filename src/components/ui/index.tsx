@@ -4,7 +4,6 @@ import { Slot } from '@radix-ui/react-slot'
 import * as LabelPrimitive from '@radix-ui/react-label'
 import * as SwitchPrimitive from '@radix-ui/react-switch'
 import * as TabsPrimitive from '@radix-ui/react-tabs'
-import * as ProgressPrimitive from '@radix-ui/react-progress'
 import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
@@ -112,18 +111,6 @@ export function Badge({ className, tone, ...props }: React.HTMLAttributes<HTMLSp
   return <span className={cn(badgeVariants({ tone }), className)} {...props} />
 }
 
-export function Progress({ value, tone = 'accent', className, label }: { value: number; tone?: 'accent' | 'negative' | 'warning'; className?: string; label: string }) {
-  const v = Math.max(0, Math.min(100, value))
-  return (
-    <ProgressPrimitive.Root aria-label={label} value={v} className={cn('relative h-2 w-full overflow-hidden rounded-full bg-surface-2', className)}>
-      <ProgressPrimitive.Indicator
-        className={cn('h-full transition-transform', tone === 'accent' ? 'bg-accent' : tone === 'negative' ? 'bg-negative' : 'bg-warning')}
-        style={{ transform: `translateX(-${100 - v}%)` }}
-      />
-    </ProgressPrimitive.Root>
-  )
-}
-
 export const Tabs = TabsPrimitive.Root
 export function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.List>) {
   return <TabsPrimitive.List className={cn('inline-flex items-center gap-1 border-b border-border w-full overflow-x-auto', className)} {...props} />
@@ -151,7 +138,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn('rounded px-2.5 py-1 text-[13px] transition-colors cursor-pointer', value === o.value ? 'bg-accent text-accent-foreground' : 'text-muted hover:text-foreground')}
+          className={cn('whitespace-nowrap rounded px-2.5 py-1 text-[13px] transition-colors cursor-pointer', value === o.value ? 'bg-accent text-accent-foreground' : 'text-muted hover:text-foreground')}
         >
           {o.label}
         </button>

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { SCHEMA_VERSION, type LedgerDB } from '@/db/db'
+import { migrateV1toV2 } from './migrate'
 import { TABLE_NAMES, TABLE_SCHEMAS, type TableName, type Transaction } from '@/db/schema'
 
 export const BACKUP_APP = 'ledgerline'
@@ -39,9 +40,9 @@ export const backupRecordCount = (b: Pick<BackupFile, 'data'>) => TABLE_NAMES.fi
  * increases, e.g. `if (v === 1) { …transform…; v = 2 }`.
  */
 export function migrateBackup(raw: { schemaVersion: number; data: Record<string, unknown> }) {
-  const v = raw.schemaVersion
-  // v1 is current: nothing to migrate yet.
-  return { ...raw, schemaVersion: v }
+  let { schemaVersion: v, data } = raw
+  if (v === 1) { data = migrateV1toV2(data); v = 2 }
+  return { ...raw, data, schemaVersion: v }
 }
 
 const envelope = z.object({
@@ -89,7 +90,7 @@ export function parseBackup(text: string): ParseResult {
   // Reference checks: records pointing at things that don't exist are flagged, not silently dropped.
   const ids = (t: TableName) => new Set(data[t].map((r) => r.id))
   const cats = ids('categories')
-  const orphanTx = data.transactions.filter((r) => r.kind !== 'transfer' && !cats.has(r.categoryId)).length
+  const orphanTx = data.transactions.filter((r) => r.kind !== 'transfer' && r.categoryId && !cats.has(r.categoryId)).length
   if (orphanTx) warnings.push(`${orphanTx} transaction(s) use a category that isn't in the backup. They will show as "Unknown category" unless that category already exists here.`)
   const goals = ids('goals')
   const orphanGc = data.goalContributions.filter((r) => !goals.has(r.goalId)).length
