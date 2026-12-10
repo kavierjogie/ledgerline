@@ -1,0 +1,165 @@
+import { z } from 'zod'
+import { isValidISODate } from '@/lib/dates'
+import { FREQUENCIES } from '@/lib/recurring'
+
+/** Single source of truth: these schemas define the record types AND validate backups. */
+
+const id = z.string().min(1).max(100)
+const isoDate = z.string().refine(isValidISODate, 'Expected a YYYY-MM-DD date')
+const timestamp = z.string().refine((s) => !Number.isNaN(Date.parse(s)), 'Expected an ISO timestamp')
+const cents = z.number().int().nonnegative().max(1e15)
+const signedCents = z.number().int().min(-1e15).max(1e15)
+const text = (max: number) => z.string().max(max)
+const stamps = { createdAt: timestamp, updatedAt: timestamp }
+
+export const PAYMENT_METHODS = ['Debit card', 'Credit card', 'Cash', 'EFT', 'Debit order', 'Mobile payment', 'Other'] as const
+export const TX_KINDS = ['income', 'expense', 'transfer'] as const
+
+export const transactionSchema = z.object({
+  id,
+  kind: z.enum(TX_KINDS),
+  name: text(120).min(1),
+  amountCents: cents.positive(),
+  categoryId: text(100), // '' for transfers
+  date: isoDate,
+  description: text(1000).optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+  essential: z.boolean().optional(),
+  recurringId: id.optional(),
+  opportunityId: id.optional(),
+  transferFrom: text(80).optional(),
+  transferTo: text(80).optional(),
+  ...stamps,
+})
+
+export const recurringSchema = z.object({
+  id,
+  kind: z.enum(['income', 'expense']),
+  name: text(120).min(1),
+  amountCents: cents.positive(),
+  categoryId: text(100),
+  frequency: z.enum(FREQUENCIES),
+  startDate: isoDate,
+  nextIndex: z.number().int().nonnegative(),
+  nextDueDate: isoDate,
+  active: z.boolean(),
+  description: text(1000).optional(),
+  paymentMethod: z.enum(PAYMENT_METHODS).optional(),
+  essential: z.boolean().optional(),
+  ...stamps,
+})
+
+export const categorySchema = z.object({
+  id,
+  kind: z.enum(['income', 'expense']),
+  name: text(60).min(1),
+  color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  isDefault: z.boolean(),
+  essentialDefault: z.boolean().optional(),
+  archived: z.boolean(),
+  ...stamps,
+})
+
+export const OVERALL_BUDGET = '__overall__'
+export const budgetSchema = z.object({ id, categoryId: text(100), amountCents: cents, ...stamps })
+
+export const goalSchema = z.object({
+  id,
+  name: text(80).min(1),
+  targetCents: cents.positive(),
+  targetDate: isoDate.optional(),
+  notes: text(1000).optional(),
+  archived: z.boolean(),
+  ...stamps,
+})
+
+export const goalContributionSchema = z.object({
+  id, goalId: id, amountCents: signedCents.refine((v) => v !== 0, 'Amount cannot be zero'), date: isoDate, note: text(300).optional(), ...stamps,
+})
+
+export const INVESTMENT_TYPES = ['Shares', 'ETFs', 'Unit trusts', 'Cryptocurrency', 'Fixed deposits', 'Savings accounts', 'Retirement annuity', 'Tax-free savings', 'Other'] as const
+export const investmentSchema = z.object({
+  id, name: text(80).min(1), type: z.enum(INVESTMENT_TYPES), notes: text(1000).optional(), archived: z.boolean(), ...stamps,
+})
+
+export const investmentFlowSchema = z.object({
+  id,
+  investmentId: id,
+  kind: z.enum(['contribution', 'withdrawal']),
+  amountCents: cents.positive(),
+  /** For withdrawals: the part the user records as realised profit (or loss if negative). */
+  realisedGainCents: signedCents.optional(),
+  date: isoDate,
+  note: text(300).optional(),
+  ...stamps,
+})
+
+export const valuationSchema = z.object({ id, investmentId: id, valueCents: cents, date: isoDate, ...stamps })
+
+export const ASSET_TYPES = ['Cash & bank', 'Property', 'Vehicle', 'Retirement fund', 'Other asset'] as const
+export const LIABILITY_TYPES = ['Credit card', 'Personal loan', 'Vehicle finance', 'Home loan', 'Student loan', 'Store account', 'Other debt'] as const
+export const balanceItemSchema = z.object({
+  id, kind: z.enum(['asset', 'liability']), name: text(80).min(1), type: z.enum([...ASSET_TYPES, ...LIABILITY_TYPES]),
+  notes: text(1000).optional(), archived: z.boolean(), ...stamps,
+})
+export const balanceValuationSchema = z.object({ id, itemId: id, valueCents: cents, date: isoDate, ...stamps })
+
+export const OPPORTUNITY_STATUSES = ['researching', 'planned', 'active', 'completed'] as const
+export const opportunitySchema = z.object({
+  id,
+  catalogKey: text(60).optional(),
+  name: text(100).min(1),
+  description: text(2000),
+  skills: z.array(text(80)).max(30),
+  startupCost: text(200),
+  timeCommitment: text(200),
+  earningModel: text(300),
+  difficulty: z.enum(['Beginner', 'Intermediate', 'Advanced']),
+  firstSteps: z.array(text(300)).max(20),
+  status: z.enum(OPPORTUNITY_STATUSES),
+  notes: text(5000).optional(),
+  estimatedMonthlyCents: cents.optional(),
+  ...stamps,
+})
+
+export const settingSchema = z.object({ key: text(60), value: z.unknown() })
+export const backupLogSchema = z.object({ id, createdAt: timestamp, kind: z.enum(['json', 'csv']), recordCount: z.number().int().nonnegative() })
+
+export type Transaction = z.infer<typeof transactionSchema>
+export type TxKind = Transaction['kind']
+export type PaymentMethod = (typeof PAYMENT_METHODS)[number]
+export type RecurringRule = z.infer<typeof recurringSchema>
+export type Category = z.infer<typeof categorySchema>
+export type Budget = z.infer<typeof budgetSchema>
+export type Goal = z.infer<typeof goalSchema>
+export type GoalContribution = z.infer<typeof goalContributionSchema>
+export type Investment = z.infer<typeof investmentSchema>
+export type InvestmentType = Investment['type']
+export type InvestmentFlow = z.infer<typeof investmentFlowSchema>
+export type InvestmentValuation = z.infer<typeof valuationSchema>
+export type BalanceItem = z.infer<typeof balanceItemSchema>
+export type BalanceValuation = z.infer<typeof balanceValuationSchema>
+export type Opportunity = z.infer<typeof opportunitySchema>
+export type OpportunityStatus = Opportunity['status']
+export type Setting = z.infer<typeof settingSchema>
+export type BackupLogEntry = z.infer<typeof backupLogSchema>
+
+/** Table name → record schema. Drives the Dexie schema check, backups and restore. */
+export const TABLE_SCHEMAS = {
+  transactions: transactionSchema,
+  recurring: recurringSchema,
+  categories: categorySchema,
+  budgets: budgetSchema,
+  goals: goalSchema,
+  goalContributions: goalContributionSchema,
+  investments: investmentSchema,
+  investmentFlows: investmentFlowSchema,
+  investmentValuations: valuationSchema,
+  balanceItems: balanceItemSchema,
+  balanceValuations: balanceValuationSchema,
+  opportunities: opportunitySchema,
+  settings: settingSchema,
+  backupLog: backupLogSchema,
+} as const
+export type TableName = keyof typeof TABLE_SCHEMAS
+export const TABLE_NAMES = Object.keys(TABLE_SCHEMAS) as TableName[]

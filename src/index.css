@@ -1,0 +1,99 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/geist';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Ledgerline tokens. Paper + ink + bottle green; semantic positive/negative kept muted. */
+:root {
+  --background: #f1efea;
+  --surface: #faf9f6;
+  --surface-2: #e9e6df;
+  --foreground: #1a1f1c;
+  --muted: #5f655f;
+  --border: #dcd8cf;
+  --border-strong: #c7c2b6;
+  --accent: #1f5c45;
+  --accent-soft: #dbe8e0;
+  --accent-foreground: #f6f5f0;
+  --positive: #2e7d54;
+  --negative: #a63d32;
+  --negative-soft: #f3dfdb;
+  --warning: #9a6b12;
+  --warning-soft: #f4e8cc;
+  --ring: #1f5c45;
+  --chart-income: #278057;
+  --chart-expense: #6b6fc0;
+  --chart-net: #b0802f;
+  --chart-grid: #e4e0d7;
+}
+
+.dark {
+  --background: #141917;
+  --surface: #1b211e;
+  --surface-2: #232b27;
+  --foreground: #e8e6df;
+  --muted: #9aa39c;
+  --border: #2c3530;
+  --border-strong: #3b4640;
+  --accent: #6fbf95;
+  --accent-soft: #1f3a2e;
+  --accent-foreground: #0f1512;
+  --positive: #6fbf95;
+  --negative: #e27b6e;
+  --negative-soft: #3a2320;
+  --warning: #d9ad55;
+  --warning-soft: #3a3020;
+  --ring: #6fbf95;
+  --chart-income: #36a070;
+  --chart-expense: #7f86d8;
+  --chart-net: #bf8d3f;
+  --chart-grid: #2a332e;
+}
+
+@theme inline {
+  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --color-background: var(--background);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-positive: var(--positive);
+  --color-negative: var(--negative);
+  --color-negative-soft: var(--negative-soft);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-ring: var(--ring);
+}
+
+@layer base {
+  * { border-color: var(--border); }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    font-feature-settings: 'ss01';
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.6; cursor: pointer; }
+  .dark input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1); }
+}
+
+@utility num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; color: black; }
+  main { padding: 0 !important; }
+  .print-break { break-inside: avoid; }
+}
