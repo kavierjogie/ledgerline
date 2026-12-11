@@ -45,18 +45,30 @@ export function buildDemoData(now = today()) {
   const web = OPPORTUNITY_CATALOG.find((o) => o.key === 'small-business-websites')!
   const care = OPPORTUNITY_CATALOG.find((o) => o.key === 'site-maintenance')!
   const fromCatalog = (c: typeof web, status: Opportunity['status'], notes?: string, done = 0): Opportunity => {
-    const p = projectFromCatalog(c)
+    const p = projectFromCatalog(c, addMonthsISO(now, -6))
     return { id: id('opp'), ...p, tasks: p.tasks.map((t, i) => ({ ...t, done: i < done })), status, notes, ...s }
   }
   const opportunities = [
     fromCatalog(web, 'earning', 'Two clients so far, both through referrals.', 14),
     fromCatalog(care, 'preparing', undefined, 2),
   ]
+  // Fictional sample businesses, for demo mode only.
+  Object.assign(opportunities[0]!, {
+    targetIncomeCents: 1_500_000,
+    outstanding: [{ id: id('os'), customer: 'Mokoena Plumbing', amountCents: 60_000, dueDate: day(28), note: 'Care plan, first month' }],
+    prospects: [
+      { id: id('lead'), name: 'Thandi’s Salon', stage: 'won', updatedOn: day(18, 4) },
+      { id: id('lead'), name: 'Mokoena Plumbing', stage: 'won', updatedOn: day(9, 1) },
+      { id: id('lead'), name: 'Greenside Physio', stage: 'interested', notes: 'Only a Facebook page; wants online booking.', updatedOn: day(1) },
+    ],
+    hoursInvested: 46,
+  })
   const webId = opportunities[0]!.id
   transactions.push(
-    { id: id('tx'), kind: 'income', name: 'Website build: Thandi’s Salon', amountCents: 650_000, categoryId: '', date: day(18, 4), opportunityId: webId, ...s },
-    { id: id('tx'), kind: 'income', name: 'Website build: Mokoena Plumbing', amountCents: 480_000, categoryId: '', date: day(9, 1), opportunityId: webId, ...s },
-    { id: id('tx'), kind: 'expense', name: 'Portfolio domain', amountCents: 19_900, categoryId: '', date: day(2, 5), opportunityId: webId, ...s },
+    { id: id('tx'), kind: 'income', name: 'Website deposit: Thandi’s Salon', amountCents: 300_000, categoryId: '', date: day(4, 4), opportunityId: webId, customer: 'Thandi’s Salon', ...s },
+    { id: id('tx'), kind: 'income', name: 'Website balance: Thandi’s Salon', amountCents: 350_000, categoryId: '', date: day(18, 4), opportunityId: webId, customer: 'Thandi’s Salon', ...s },
+    { id: id('tx'), kind: 'income', name: 'Website build: Mokoena Plumbing', amountCents: 480_000, categoryId: '', date: day(9, 1), opportunityId: webId, customer: 'Mokoena Plumbing', ...s },
+    { id: id('tx'), kind: 'expense', name: 'Portfolio domain', amountCents: 19_900, categoryId: '', date: day(2, 5), opportunityId: webId, startup: true, ...s },
   )
 
   return { recurring, transactions, opportunities }

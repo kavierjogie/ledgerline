@@ -6,8 +6,15 @@ import type { Activity, ProjectionAssumptions, ServiceType, WorkMode } from '@/d
  * promises. Each item says what needs validating. Nothing here is fetched from the internet.
  */
 
-export const CATEGORIES = ['Freelance software development', 'Automation and AI services', 'Digital products', 'Online income', 'Other'] as const
+export const CATEGORIES = ['Small business websites', 'Business automation', 'Custom software development', 'Digital products', 'Other income'] as const
 export type Category = (typeof CATEGORIES)[number]
+
+/** How the money comes in. Used for the Discover filters. */
+export const INCOME_MODELS = ['Once-off projects', 'Monthly retainer', 'Hourly or per session', 'Product sales', 'Subscriptions'] as const
+export type IncomeModel = (typeof INCOME_MODELS)[number]
+
+/** Which first-customer playbook fits (see lib/acquisition.ts): who the buyer is and how you reach them. */
+export type PlaybookKey = 'local-business' | 'business-client' | 'learner' | 'freelance' | 'product'
 
 export interface Stage { title: string; tasks: string[] }
 export interface Resource { label: string; url?: string; note: string }
@@ -49,6 +56,10 @@ export interface CatalogItem {
   volumes: [number, number, number]
   validate: string
   complements: string[]
+  incomeModel: IncomeModel
+  playbook: PlaybookKey
+  /** What usually goes wrong or takes longer than expected. */
+  challenges: string[]
 }
 
 const R = (rand: number) => rand * 100
@@ -57,7 +68,7 @@ export const OPPORTUNITY_CATALOG: CatalogItem[] = [
   {
     key: 'small-business-websites',
     name: 'Websites for small local businesses',
-    category: 'Freelance software development',
+    category: 'Small business websites',
     service: 'Websites',
     summary: 'Build fast, mobile-friendly 3–5 page websites for owner-run businesses in your area that only have a Facebook page or an outdated site.',
     problem: "Potential customers search for the business and find nothing useful: no prices, no hours, no way to enquire or book. The owner loses work to competitors who are easier to find.",
@@ -139,11 +150,18 @@ Kind regards,
     volumes: [1, 2, 4],
     validate: 'Validate the price with your first 10 conversations: if nobody objects to the price, it is too low; if everybody does, check the package or the target business type.',
     complements: ['site-maintenance', 'internal-tools', 'automation-services'],
+    incomeModel: 'Once-off projects',
+    playbook: 'local-business',
+    challenges: [
+      "Many owners say yes in person and then go quiet: expect most contacts not to reply.",
+      "Collecting content (photos, prices, text) from busy owners is usually the slowest part of the job.",
+      "Cheap website builders set low price expectations; you have to show what they get for the difference.",
+    ],
   },
   {
     key: 'site-maintenance',
     name: 'Website care plans',
-    category: 'Online income',
+    category: 'Small business websites',
     service: 'Websites',
     summary: 'Sell a fixed monthly plan that keeps small-business websites updated, backed up, monitored and lightly edited.',
     problem: 'Small-business sites break, show old prices or expire because nobody owns them after launch. Owners do not want to think about hosting, renewals or security.',
@@ -216,11 +234,18 @@ Kind regards,
     volumes: [2, 5, 10],
     validate: 'Needs validation: how many of your site clients accept a plan, and how many hours each really takes per month.',
     complements: ['small-business-websites', 'landing-pages', 'internal-tools'],
+    incomeModel: 'Monthly retainer',
+    playbook: 'local-business',
+    challenges: [
+      "Low monthly fees mean you need several clients before it is worth much.",
+      "Clients can treat a small plan as unlimited support unless the limits are written down.",
+      "Getting access to old hosting and domain accounts can take weeks.",
+    ],
   },
   {
     key: 'landing-pages',
     name: 'Landing pages for marketers and launches',
-    category: 'Freelance software development',
+    category: 'Small business websites',
     service: 'Websites',
     summary: 'Be the reliable developer that marketing freelancers, coaches and event organisers call to build fast single-page sites for campaigns.',
     problem: 'People pay for ads that send visitors to a slow, generic page, so few sign up or buy. Marketers often have the strategy but no developer.',
@@ -290,11 +315,18 @@ Thanks,
     volumes: [1, 2, 4],
     validate: 'Needs validation: whether marketers in your network outsource pages and what they pay now.',
     complements: ['site-maintenance', 'digital-products'],
+    incomeModel: 'Once-off projects',
+    playbook: 'business-client',
+    challenges: [
+      "Campaign deadlines are short and fixed, which is hard around a full-time job.",
+      "Marketers already have developers; you need to be noticeably faster or more reliable.",
+      "Work arrives in bursts, so income is uneven from month to month.",
+    ],
   },
   {
     key: 'internal-tools',
     name: 'Booking, job-card and admin tools for service businesses',
-    category: 'Freelance software development',
+    category: 'Custom software development',
     service: 'Web applications',
     summary: 'Replace a service business’s spreadsheet or WhatsApp chaos with a small custom web app: bookings, job cards, stock or client records.',
     problem: 'Double bookings, lost job cards and unclear stock because the business runs on spreadsheets and chat groups. Owners waste hours and lose money on mistakes.',
@@ -370,11 +402,18 @@ Kind regards,
     volumes: [0.25, 0.5, 1],
     validate: 'Needs validation: what businesses in your chosen industry would pay, and how long a typical tool really takes you.',
     complements: ['site-maintenance', 'automation-services', 'micro-saas', 'reporting-dashboards'],
+    incomeModel: 'Once-off projects',
+    playbook: 'business-client',
+    challenges: [
+      "Scope grows easily: agree in writing what is and is not included.",
+      "Owners often underestimate how much a custom tool costs compared with a spreadsheet.",
+      "You become responsible for support and data safety after launch.",
+    ],
   },
   {
     key: 'automation-services',
     name: 'Admin automation for small teams',
-    category: 'Automation and AI services',
+    category: 'Business automation',
     service: 'Automation',
     summary: 'Automate one repetitive admin task at a time for small teams: form-to-spreadsheet flows, invoice generation, reminders, weekly reports, connecting their apps through APIs.',
     problem: 'Staff spend hours each week re-typing data between systems, building invoices and chasing reminders. The work is boring, slow and error-prone.',
@@ -447,11 +486,18 @@ Regards,
     volumes: [0.5, 1, 2],
     validate: 'Needs validation: how much time the target task really takes and whether the owner values that time at your price.',
     complements: ['ai-integration', 'reporting-dashboards', 'internal-tools'],
+    incomeModel: 'Once-off projects',
+    playbook: 'business-client',
+    challenges: [
+      "Businesses rarely describe their process clearly: expect to map it with them first.",
+      "Automations break when the apps they connect change; plan for maintenance.",
+      "Value is easy to doubt until you show hours saved, so measure the before and after.",
+    ],
   },
   {
     key: 'ai-integration',
     name: 'AI assistants for customer support and documents',
-    category: 'Automation and AI services',
+    category: 'Business automation',
     service: 'AI integrations',
     summary: 'Build practical AI features for a business’s own content: an FAQ/support assistant trained on their documents, or document processing that extracts fields from invoices and forms.',
     problem: 'Businesses answer the same customer questions all day and process documents by hand. They want to use AI but don’t know how to do it safely with their own data.',
@@ -524,11 +570,18 @@ Kind regards,
     volumes: [0.5, 1, 2],
     validate: 'Needs validation: whether businesses will pay for this rather than a ready-made chatbot, and real API costs per month.',
     complements: ['automation-services', 'internal-tools'],
+    incomeModel: 'Once-off projects',
+    playbook: 'business-client',
+    challenges: [
+      "AI answers can be wrong: you must test carefully and keep a human in the loop.",
+      "API usage costs vary with volume, so price usage separately or cap it.",
+      "Customer data and POPIA rules limit what you can send to an AI provider.",
+    ],
   },
   {
     key: 'reporting-dashboards',
     name: 'Reporting dashboards for small businesses',
-    category: 'Automation and AI services',
+    category: 'Custom software development',
     service: 'Data and reporting',
     summary: 'Turn a small business’s sales, stock or service data into a Power BI (or web) dashboard with an automatic monthly report.',
     problem: 'Owners make decisions from gut feel because their numbers are spread across spreadsheets and point-of-sale exports that nobody has time to combine.',
@@ -599,11 +652,18 @@ Regards,
     volumes: [0.5, 1, 2],
     validate: 'Needs validation: whether owners will share data and pay monthly for refreshes.',
     complements: ['automation-services', 'stats-consulting', 'internal-tools'],
+    incomeModel: 'Once-off projects',
+    playbook: 'business-client',
+    challenges: [
+      "The data is usually messy and spread over several spreadsheets.",
+      "Owners may not know which numbers they need until they see a first draft.",
+      "Dashboards only keep their value if the data keeps flowing, so plan the update routine.",
+    ],
   },
   {
     key: 'freelance-dev',
     name: 'Remote freelance development contracts',
-    category: 'Online income',
+    category: 'Other income',
     service: 'Contract development',
     summary: 'Take small, clearly scoped remote contracts (bug fixes, features, integrations) in one niche, such as React + Supabase, through your network and one freelance platform.',
     problem: 'Startups and agencies need extra development capacity for defined pieces of work without hiring someone full time.',
@@ -674,11 +734,18 @@ Thanks,
     volumes: [1, 2, 4],
     validate: 'Needs validation: your real win rate on proposals and the rates clients in your niche accept.',
     complements: ['digital-products', 'technical-tutoring'],
+    incomeModel: 'Once-off projects',
+    playbook: 'freelance',
+    challenges: [
+      "Platforms are crowded, and the first reviews are the hardest to get.",
+      "Fees and currency conversion reduce what you actually receive.",
+      "Check your employment contract before taking contracts in a similar field.",
+    ],
   },
   {
     key: 'technical-tutoring',
     name: 'Programming tutoring and mentoring',
-    category: 'Online income',
+    category: 'Other income',
     service: 'Tutoring and mentoring',
     summary: 'Tutor university and bootcamp students in the modules you know well (Java, Python, C#, SQL, web development), online or in person.',
     problem: 'Students get stuck on programming coursework and assignments and need someone patient to explain concepts, not do the work for them.',
@@ -749,11 +816,18 @@ Message me on [contact] to book.`,
     volumes: [2, 4, 6],
     validate: 'Needs validation: demand peaks around assignments and exams and drops in holidays.',
     complements: ['stats-consulting', 'freelance-dev'],
+    incomeModel: 'Hourly or per session',
+    playbook: 'learner',
+    challenges: [
+      "Demand follows the academic calendar: busy before tests and exams, quiet in holidays.",
+      "Students cancel at short notice; agree a cancellation rule up front.",
+      "You must help students learn, not do graded work for them.",
+    ],
   },
   {
     key: 'stats-consulting',
     name: 'Statistical analysis support for research students',
-    category: 'Other',
+    category: 'Other income',
     service: 'Data and reporting',
     summary: 'Help postgraduate students and small researchers choose, run and explain statistical analyses in R or Python, while they write their own work.',
     problem: 'Honours, Master’s and PhD students often know their field but struggle with statistics, software and interpreting results before deadlines.',
@@ -819,6 +893,13 @@ Free 20-minute scoping call: [contact].`,
     volumes: [0.5, 1, 2],
     validate: 'Needs validation: whether your nearby universities allow paid help with analysis, and seasonal demand.',
     complements: ['technical-tutoring', 'reporting-dashboards'],
+    incomeModel: 'Hourly or per session',
+    playbook: 'learner',
+    challenges: [
+      "Academic integrity rules: the analysis and writing must remain the student’s own work.",
+      "Deadlines cluster around submission dates.",
+      "Problems can be outside what you know well; say no to those.",
+    ],
   },
   {
     key: 'digital-products',
@@ -890,6 +971,13 @@ I built it from patterns I use in my own projects. Feedback very welcome, especi
     volumes: [2, 6, 15],
     validate: 'Highly uncertain: validate with downloads and stars of the free version before investing more time.',
     complements: ['freelance-dev', 'landing-pages', 'micro-saas'],
+    incomeModel: 'Product sales',
+    playbook: 'product',
+    challenges: [
+      "Most templates sell few copies without an audience: treat this as a long-term stream.",
+      "Support questions and updates continue after each sale.",
+      "Validate demand with a free version before spending weeks polishing.",
+    ],
   },
   {
     key: 'micro-saas',
@@ -962,5 +1050,174 @@ Thanks,
     volumes: [5, 20, 50],
     validate: 'Needs validation before building: pre-sales are the only reliable signal.',
     complements: ['internal-tools', 'digital-products'],
+    incomeModel: 'Subscriptions',
+    playbook: 'product',
+    challenges: [
+      "It usually takes many months to reach meaningful income, and most attempts earn little.",
+      "Marketing, support and billing take as much time as building.",
+      "Subscription failures and cancellations need ongoing attention.",
+    ],
+  },
+  {
+    key: 'qa-and-docs',
+    name: 'Software testing and technical documentation for startups',
+    category: 'Other income',
+    service: 'Testing and documentation',
+    summary: 'Test small startups’ web apps before releases and write the developer or user documentation they never get round to, as fixed-price packages.',
+    problem: 'Small teams ship bugs their users find first, and nobody writes setup guides or API docs, so onboarding new developers and customers is slow.',
+    customer: 'Early-stage startups and solo founders with a live product, small agencies that build apps for clients, open-source maintainers with sponsors.',
+    whyViable: 'Clear, bounded deliverables (a test report, a README, an API guide) that fit evenings and weekends, and you can show the result before asking for more work.',
+    skills: ['JavaScript', 'TypeScript', 'Git and GitHub', 'Software testing'],
+    otherSkills: ['Clear technical writing', 'Playwright or Cypress', 'Reproducing and reporting bugs precisely'],
+    activities: ['Cold outreach'],
+    modes: ['remote', 'online', 'freelance'],
+    difficulty: 'Beginner',
+    startupCostCents: 0,
+    costsNote: 'R0: free test tooling (Playwright) and a free docs host (GitHub Pages) are enough.',
+    weeksToFirstIncome: 4,
+    minHoursPerWeek: 4,
+    ratings: { demand: 3, competition: 3, income: 2, recurring: 3, scalability: 2 },
+    tools: ['Playwright', 'Browser dev tools and Lighthouse', 'GitHub Issues', 'Markdown docs (README, Docusaurus)', 'Screen recorder for bug videos'],
+    knowledgeGaps: ['Exploratory testing techniques', 'Writing reproducible bug reports', 'Documentation structure (tutorials, how-tos, reference)'],
+    showcase: { keywords: ['app', 'web', 'ledger'], advice: 'Show one sample test report and one documentation site from your own projects. Precise, readable work sells this service.' },
+    stages: [
+      { title: 'Prepare your service', tasks: [
+        'Define two fixed packages: a release test (one app, one test report, up to 8 hours) and a documentation pack (README + setup guide).',
+        'Write a sample test report and a sample setup guide using one of your own deployed projects.',
+        'Set prices for each package and a rule for re-testing after fixes.',
+      ] },
+      { title: 'Find potential customers', tasks: [
+        'List 20 small startups or indie products that launched recently (product directories, local startup communities).',
+        'For each, note one visible bug or documentation gap you found by trying the product yourself.',
+      ] },
+      { title: 'Approach customers', tasks: [
+        'Send the message below with the specific issue you found, to 5 founders a week.',
+        'Offer a short free bug report on one flow, then the paid package for the rest.',
+        'Follow up once after 5 days.',
+      ] },
+      { title: 'Deliver the service', tasks: [
+        'Agree scope (flows, devices, deadline) and price in writing before starting.',
+        'Test, record every issue with steps, expected and actual result, and a screenshot or video.',
+        'Deliver the report or docs, walk the founder through it, then invoice.',
+      ] },
+      { title: 'Grow the opportunity', tasks: [
+        'Offer a monthly release-testing slot to clients who ship regularly.',
+        'Add automated smoke tests (Playwright) as a higher-priced package.',
+        'Ask each client for a testimonial and an introduction to another founder.',
+      ] },
+    ],
+    outreach: {
+      context: 'To a founder through the contact address on their product site or a startup community they post in.',
+      message: `Hi [Name],
+
+I tried [Product] this week and liked [specific thing]. While signing up I noticed [specific issue, e.g. the reset-password email link opens a blank page on mobile].
+
+I'm a developer who tests small products before releases and writes the docs teams don't have time for. I'd be happy to send you a short report on the sign-up flow at no cost, so you can see how I work.
+
+Would that be useful?
+
+[Your name]
+[Portfolio link]`,
+    },
+    resources: [
+      { label: 'Playwright documentation', url: 'https://playwright.dev/docs/intro', note: 'Automated browser tests for the higher-priced package.' },
+      { label: 'Diátaxis documentation framework', url: 'https://diataxis.fr/', note: 'A simple structure for documentation that people can use.' },
+      { label: 'Pricing research', note: 'Ask 3 founders what they would pay for a release test, and check freelance platforms for similar fixed-price gigs.' },
+    ],
+    pricing: 'R1 500–R3 500 per package (illustrative)',
+    defaults: { pricePerCustomerCents: R(2000), customersPerMonth: 1, costPerCustomerCents: 0, fixedMonthlyCents: 0, hoursPerCustomer: 8, startupCostCents: 0 },
+    volumeLabel: 'Packages a month',
+    volumes: [1, 2, 4],
+    validate: 'Needs validation: whether founders you reach will pay for testing or docs, or only accept free help.',
+    complements: ['freelance-dev', 'digital-products'],
+    incomeModel: 'Once-off projects',
+    playbook: 'business-client',
+    challenges: [
+      'Founders often value testing only after a painful bug, so the free first report matters.',
+      'Scope creep: testing "everything" has no end. Always list the flows and devices covered.',
+      'Lower income per hour than development work; use it to build relationships that lead to development work.',
+    ],
+  },
+  {
+    key: 'tech-support',
+    name: 'Paid technical support for home offices and small businesses',
+    category: 'Other income',
+    service: 'Technical support',
+    summary: 'Fix and set up the everyday technology of home offices and very small businesses: laptops, Wi-Fi, email, backups, printers and accounts, per call-out or on a small monthly plan.',
+    problem: 'People without an IT department lose hours to slow laptops, broken Wi-Fi, lost passwords and no backups, and don’t know whom to trust to help.',
+    customer: 'Neighbours working from home, retired people, and small offices of 1–10 people near you (estate agents, practices, small shops).',
+    whyViable: 'Constant need, very fast route to a first paid job through people you already know, and good word-of-mouth. It does not scale beyond your own hours.',
+    skills: ['Troubleshooting', 'Networking basics', 'Windows and macOS support'],
+    otherSkills: ['Patience and plain-language explanations', 'Password managers and backups', 'Microsoft 365 and Google Workspace admin'],
+    activities: ['Client meetings', 'Ongoing support'],
+    modes: ['local'],
+    difficulty: 'Beginner',
+    startupCostCents: R(400),
+    costsNote: 'About R400: a small toolkit (USB drive with installers, network cable, screwdriver set). Transport costs come later per call-out.',
+    weeksToFirstIncome: 2,
+    minHoursPerWeek: 3,
+    ratings: { demand: 4, competition: 3, income: 2, recurring: 3, scalability: 1 },
+    tools: ['Bootable USB with installers', 'Remote support tool (for example RustDesk or Quick Assist)', 'Password manager', 'Backup tool (OneDrive, Google Drive or an external drive)'],
+    knowledgeGaps: ['Home and small-office networking', 'Microsoft 365 / Google Workspace administration', 'Safe handling of other people’s devices and data (POPIA)'],
+    showcase: { keywords: ['safe', 'app'], advice: 'People buy trust here: a clear price list, reviews from people they know and a calm explanation matter more than projects.' },
+    stages: [
+      { title: 'Prepare your service', tasks: [
+        'Write a short price list: call-out fee including the first hour, hourly rate after that, and a small monthly plan.',
+        'Decide what you will not do (hardware repairs, pirated software, accessing data you were not asked to).',
+        'Prepare a simple job sheet: problem, what you did, time spent, advice given.',
+      ] },
+      { title: 'Find potential customers', tasks: [
+        'Tell 20 people you know (family, neighbours, colleagues) what you offer and your prices.',
+        'Ask in your neighbourhood or residents’ group whether posting a service notice is allowed, then post it.',
+        'List 10 very small offices nearby that have no IT support visible.',
+      ] },
+      { title: 'Approach customers', tasks: [
+        'Offer a free 15-minute "tech check" (backups, passwords, updates) to the first 5 people who ask.',
+        'Visit or call the small offices on your list with the message below.',
+        'Reply to every enquiry the same day with a time slot.',
+      ] },
+      { title: 'Deliver the service', tasks: [
+        'Confirm the fee before starting and explain what you will check.',
+        'Back up important data before changing anything.',
+        'Leave a written note of what you did and what to do next time, then take payment.',
+      ] },
+      { title: 'Grow the opportunity', tasks: [
+        'Offer a monthly plan (remote help + one visit) to customers who call more than once.',
+        'Ask every happy customer to recommend you to one person.',
+        'Track which problems repeat and turn them into short paid set-up packages (new laptop setup, Wi-Fi upgrade).',
+      ] },
+    ],
+    outreach: {
+      context: 'In person, by phone or through a neighbourhood group where service notices are allowed.',
+      message: `Hi [Name],
+
+I'm [Your name], a software developer living in [area]. I help home offices and small businesses with everyday tech problems: slow laptops, Wi-Fi, email, printers, backups and passwords.
+
+My call-out fee is R[price] including the first hour, and I can usually come within [2 days]. I also do a free 15-minute check of your backups and passwords if you're not sure they're set up properly.
+
+If anything is giving you trouble, send me a message on [number].
+
+Thanks,
+[Your name]`,
+    },
+    resources: [
+      { label: 'Microsoft support', url: 'https://support.microsoft.com/', note: 'Official fixes for Windows and Microsoft 365.' },
+      { label: 'Apple support', url: 'https://support.apple.com/', note: 'Official fixes for Mac and iPhone.' },
+      { label: 'POPIA (Information Regulator)', url: 'https://inforegulator.org.za/', note: 'Handling other people’s personal information responsibly.' },
+      { label: 'Pricing research', note: 'Ask two local computer shops for their call-out fee and hourly rate, and price at or slightly below.' },
+    ],
+    pricing: 'R350–R500 per call-out, R300–R600 a month per plan (illustrative)',
+    defaults: { pricePerCustomerCents: R(450), customersPerMonth: 4, costPerCustomerCents: R(50), fixedMonthlyCents: 0, hoursPerCustomer: 1.5, startupCostCents: R(400) },
+    volumeLabel: 'Call-outs a month',
+    volumes: [2, 4, 8],
+    validate: 'Needs validation: how many people in your area ask for help and pay rather than wait for a favour.',
+    complements: ['site-maintenance', 'technical-tutoring'],
+    incomeModel: 'Hourly or per session',
+    playbook: 'local-business',
+    challenges: [
+      'Friends and family may expect help for free; state your price before you start.',
+      'Call-outs need travel time, which lowers what you earn per hour.',
+      'You are trusted with people’s devices and data: be careful, and never access what you were not asked to.',
+    ],
   },
 ]

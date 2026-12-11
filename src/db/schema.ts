@@ -34,6 +34,10 @@ export const transactionSchema = z.object({
   /** The scheduled date this transaction confirms (with recurringId). One confirmation per occurrence. */
   occurrence: isoDate.optional(),
   opportunityId: id.optional(),
+  /** Who paid (opportunity income). Distinct names give the customer count; never required. */
+  customer: text(120).optional(),
+  /** Opportunity cost that was a once-off set-up cost rather than a running cost. */
+  startup: z.boolean().optional(),
   transferFrom: text(80).optional(),
   transferTo: text(80).optional(),
   ...stamps,
@@ -124,6 +128,26 @@ export const opportunityTaskSchema = z.object({
   stage: z.number().int().min(0).max(20).optional(),
   done: z.boolean(),
   dueDate: isoDate.optional(),
+  detail: text(1000).optional(),
+})
+
+/** v4: money a customer has agreed to pay but hasn't yet. Never counted as income until received. */
+export const outstandingSchema = z.object({
+  id,
+  customer: text(120).min(1),
+  amountCents: cents.positive(),
+  dueDate: isoDate.optional(),
+  note: text(300).optional(),
+})
+
+/** v4: the user's own leads. Ledgerline never invents these. */
+export const PROSPECT_STAGES = ['identified', 'researched', 'contacted', 'interested', 'proposal', 'won', 'lost'] as const
+export const prospectSchema = z.object({
+  id,
+  name: text(120).min(1),
+  stage: z.enum(PROSPECT_STAGES),
+  notes: text(2000).optional(),
+  updatedOn: isoDate,
 })
 
 /** Inputs to the revenue/expense/profit calculator. All per month except startup. */
@@ -156,8 +180,20 @@ export const opportunitySchema = z.object({
   estimatedCostCents: cents.optional(),
   hoursInvested: z.number().min(0).max(100_000).optional(),
   assumptions: projectionAssumptionsSchema.optional(),
+  // v4 execution and first-customer tracking. Optional, so v3 records stay valid.
+  category: text(60).optional(),
+  startedOn: isoDate.optional(),
+  targetIncomeCents: cents.optional(),
+  outstanding: z.array(outstandingSchema).max(200).optional(),
+  prospects: z.array(prospectSchema).max(300).optional(),
   ...stamps,
 })
+
+// Opportunity settings (validated on read, like the profile).
+export const SAVED_OPPORTUNITIES_KEY = 'savedOpportunities'
+export const savedOpportunitiesSchema = z.array(text(60)).max(100)
+export const MILESTONE_REVIEWS_KEY = 'milestoneReviews'
+export const milestoneReviewsSchema = z.record(z.string().regex(/^\d+$/), z.object({ note: text(3000), reviewedOn: isoDate }))
 
 // ── Income profile (stored in settings under PROFILE_KEY; settings values are validated on read) ──
 export const PROFILE_KEY = 'incomeProfile'
@@ -166,7 +202,7 @@ export const WORK_MODES = ['remote', 'freelance', 'local', 'online'] as const
 /** Activities an opportunity involves. The profile can mark some as ones to avoid. */
 export const ACTIVITIES = ['Cold outreach', 'Client meetings', 'Teaching', 'Ongoing support', 'Marketing and content', 'Long projects'] as const
 /** Kinds of service, so the profile can say which ones you're comfortable selling. */
-export const SERVICE_TYPES = ['Websites', 'Web applications', 'Automation', 'AI integrations', 'Data and reporting', 'Tutoring and mentoring', 'Digital products', 'Contract development'] as const
+export const SERVICE_TYPES = ['Websites', 'Web applications', 'Automation', 'AI integrations', 'Data and reporting', 'Tutoring and mentoring', 'Digital products', 'Contract development', 'Testing and documentation', 'Technical support'] as const
 
 export const profileSchema = z.object({
   skills: z.array(z.object({
@@ -205,6 +241,10 @@ export type BalanceValuation = z.infer<typeof balanceValuationSchema>
 export type Opportunity = z.infer<typeof opportunitySchema>
 export type OpportunityStatus = Opportunity['status']
 export type OpportunityTask = z.infer<typeof opportunityTaskSchema>
+export type OutstandingPayment = z.infer<typeof outstandingSchema>
+export type Prospect = z.infer<typeof prospectSchema>
+export type ProspectStage = Prospect['stage']
+export type MilestoneReviews = z.infer<typeof milestoneReviewsSchema>
 export type ProjectionAssumptions = z.infer<typeof projectionAssumptionsSchema>
 export type IncomeProfile = z.infer<typeof profileSchema>
 export type SkillLevel = (typeof SKILL_LEVELS)[number]

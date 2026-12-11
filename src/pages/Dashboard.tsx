@@ -4,6 +4,8 @@ import { Amount, PageHeader, Stat } from '@/components/common'
 import { Button, Card, CardBody, CardHeader, Segmented } from '@/components/ui'
 import { BarList, CashFlowChart } from '@/components/charts'
 import { OccurrenceList, useRuleDialog } from '@/components/recurring'
+import { MilestoneTrack } from '@/components/milestones'
+import { milestoneProgress } from '@/lib/milestones'
 import { useCategories, useEverydaySpending, useOpportunities, useRecurring, useTransactions } from '@/hooks/data'
 import { useProfile } from '@/lib/profile'
 import { activeRules, byMonthlyDesc, incomeBreakdown, monthProjection, nextIncome, occurrences, summarise } from '@/lib/cashflow'
@@ -39,6 +41,7 @@ export default function Dashboard() {
     return generateInsights({ rules, transactions: txs, opportunities: opps, everydaySpending: everyday, today: t, recurringIdea })
   }, [rules, txs, opps, everyday, t, profile])
 
+  const ms = useMemo(() => milestoneProgress(txs, t), [txs, t])
   const empty = rules.length === 0
   return (
     <>
@@ -122,6 +125,15 @@ export default function Dashboard() {
         </Card>
 
         <div className="grid min-w-0 grid-cols-1 content-start gap-6">
+          <Card>
+            <CardHeader title="Extra income milestones" description="Additional income received, not projected" action={<a className="text-[13px] text-accent underline-offset-4 hover:underline" href="#/opportunities">Opportunities</a>} />
+            <CardBody className="grid gap-2">
+              <MilestoneTrack progress={ms} />
+              <p className="text-sm">{ms.current === null
+                ? <>All milestones reached: <strong className="num">{formatMoney(ms.received)}</strong> received.</>
+                : <><strong className="num">{formatMoney(ms.received)}</strong> of {formatMoney(ms.milestones[ms.current]!.target)} <span className="text-muted">· {formatMoney(ms.remaining)} to go</span></>}</p>
+            </CardBody>
+          </Card>
           <Card>
             <CardHeader title="Largest recurring expenses" description="Monthly equivalent" />
             <CardBody>

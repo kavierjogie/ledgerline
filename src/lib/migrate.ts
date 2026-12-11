@@ -53,3 +53,13 @@ export function migrateV2toV3<T extends Record<string, unknown>>(data: T): T {
   const opportunities = rows(data, 'opportunities').map((o) => (o.status === 'planning' ? { ...o, status: 'preparing' } : o))
   return { ...data, opportunities }
 }
+
+/**
+ * Data version 3 → 4: opportunities gained a start date, outstanding payments and leads. Only
+ * `startedOn` is filled in: the date the opportunity was added (its creation date).
+ */
+export function migrateV3toV4<T extends Record<string, unknown>>(data: T): T {
+  const opportunities = rows(data, 'opportunities').map((o) =>
+    o.startedOn || typeof o.createdAt !== 'string' ? o : { ...o, startedOn: o.createdAt.slice(0, 10) })
+  return { ...data, opportunities }
+}

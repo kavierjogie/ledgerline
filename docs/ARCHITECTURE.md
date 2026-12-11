@@ -22,7 +22,7 @@ IndexedDB (browser profile)            localStorage: theme + "demo mode" flag on
 - **Offline:** vite-plugin-pwa precaches the app shell and every route chunk; fonts are bundled.
   Updates prompt with a Reload toast.
 
-## 2. Dexie schema (v2)
+## 2. Dexie schema (v4)
 
 All money is integer cents (≥ 0; direction comes from `kind`). Calendar dates are `YYYY-MM-DD`
 in Africa/Johannesburg. Ids are `crypto.randomUUID()`.
@@ -30,14 +30,20 @@ in Africa/Johannesburg. Ids are `crypto.randomUUID()`.
 | Table | Indexes | Purpose |
 |---|---|---|
 | `recurring` | `id, kind` | Income sources and recurring expenses: name, amount, frequency, startDate (schedule anchor), category, essential, notes, active, previousAmountCents/amountChangedOn (last change). |
-| `transactions` | `id, kind, date, categoryId, recurringId, opportunityId, [kind+date], [recurringId+occurrence]` | Three uses only: a confirmation of a scheduled occurrence (`recurringId` + `occurrence`), occasional additional income (income, no `recurringId`), and opportunity income/costs (`opportunityId`). |
+| `transactions` | `id, kind, date, categoryId, recurringId, opportunityId, [kind+date], [recurringId+occurrence]` | Three uses only: a confirmation of a scheduled occurrence (`recurringId` + `occurrence`), occasional additional income (income, no `recurringId`), and opportunity income/costs (`opportunityId`, optional `customer` on income and `startup` flag on costs). |
 | `categories` | `id, kind, name` | Expense categories (defaults + custom). |
-| `opportunities` | `id, status` | Saved ideas: catalogue key or custom fields, status, notes. |
-| `settings` | `key` | Backup reminder, last backup, everyday-spending estimate, skills. |
+| `opportunities` | `id, status` | Opportunities being pursued: catalogue key or custom fields, category, status, startedOn, target income, tasks (with deadlines and details), hours, notes, `outstanding` payments and `prospects` (the user's own leads). |
+| `settings` | `key` | Backup reminder, last backup, everyday-spending estimate, income profile, `savedOpportunities` (catalogue keys), `milestoneReviews`. All validated with Zod on read. |
 | `backupLog` | `id, createdAt` | History of exports. |
 | Legacy tables | unchanged | `budgets`, `goals`, `goalContributions`, `investments`, `investmentFlows`, `investmentValuations`, `balanceItems`, `balanceValuations`: kept, backed up, removable only from Settings with typed confirmation. |
 
-## 3. Migration v1 → v2 (`lib/migrate.ts`)
+## 3. Migrations (`lib/migrate.ts`)
+
+v2 → v3 renames the opportunity status `planning` to `preparing`. v3 → v4 sets `startedOn` from each
+opportunity's creation date; every other v4 field is optional. Each step is shared by the Dexie
+upgrade and backup restore.
+
+### v1 → v2
 
 One pure function, `migrateV1toV2`, used by both the Dexie `version(2).upgrade` and backup restore:
 
@@ -72,12 +78,29 @@ non-essential items, recent increases, shortfall before payday (projection dips 
 income concentration (≥ 80% from one source), opportunity profit or loss. No claims about
 spending the app doesn't track.
 
-## 6. Opportunity ranking (`lib/opportunities.ts`)
+## 6. Income opportunities (`lib/opportunities.ts`, `lib/opportunityCatalog.ts`, `lib/acquisition.ts`, `lib/milestones.ts`)
 
-Ten catalogue items, each scored 1–5 on investment, speed, profit, ease, side-job fit and
-recurring potential, plus skill fit = 1 + 4 × (matched ÷ required skills) against the skills set
-in Settings. Weighted (skill fit 2, speed/profit/side fit/recurring 1.5, investment/ease 1) and
-scaled to 0–100.
+- **Catalogue:** 14 curated opportunities in five categories (small business websites, business
+  automation, custom software, digital products, other income), each with a staged plan, challenges,
+  income model, first-contact message and a first-customer playbook. Figures are illustrative.
+- **Score (0–100):** weighted factors (skills 25, cost 15, speed 15, time 10, demand 10, ease 5,
+  competition 5, income 5, recurring 5, scalability 5) plus stated personal adjustments.
+- **Three picks**, always different opportunities: *best to start now* (skills, cost, ease, demand,
+  hours, speed, plus score), *fastest route to first income* (shortest time to first payment among
+  those with ≥ 50% skill fit), *best long-term potential* (recurring + scalability + income, tempered
+  by score).
+- **Discover filters:** category, start-up cost, difficulty, hours, income model, short term
+  (first income ≤ 6 weeks) vs longer term (digital products always longer term).
+- **First-customer playbooks:** five (local businesses, business clients, learners, freelance,
+  product buyers), each with five steps and follow-up / interested-reply / proposal templates. The
+  current step comes from the user's furthest lead. Ledgerline never invents leads.
+- **Milestones:** R500 → R2 000 → R5 000 cumulative additional income received (income without a
+  recurring source, dated ≤ today) — the same entries as Income → Additional income, so nothing is
+  double-counted. Outstanding payments only count once marked received, which creates the income
+  entry and removes the outstanding item in one transaction. Expenses = opportunity costs;
+  net = received − expenses. Completion date = the day the running total reached the threshold.
+- **Next action:** overdue payment → start/decide (nothing active) → next playbook step (no income
+  yet) → more customers (R2 000) → recurring offer (R5 000) → next task.
 
 ## 7. Backup & restore
 

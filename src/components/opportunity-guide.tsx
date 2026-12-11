@@ -1,59 +1,81 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, Check, Copy, ExternalLink, Play, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Check, Copy, ExternalLink, Play, RotateCcw, X } from 'lucide-react'
 import { Amount, MoneyInput } from '@/components/common'
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from '@/components/ui'
 import type { IncomeProfile, Opportunity, ProjectionAssumptions } from '@/db/schema'
-import { project, scenarios, whyBest, type Scored } from '@/lib/opportunities'
+import { isLongTerm, project, scenarios, whyBest, type Scored } from '@/lib/opportunities'
+import type { Playbook } from '@/lib/acquisition'
 import { formatMoney } from '@/lib/money'
+import { cn } from '@/lib/utils'
 
-/** Full implementation guide for one opportunity, personalised with the user's profile and score. */
-export function OpportunityGuide({ scored, profile, tracked, onBack, onStart, onSaveAssumptions }: {
+/** Full detail view for one opportunity in Discover, personalised with the user's profile and score. */
+export function OpportunityGuide({ scored, profile, tracked, saved, playbook, onBack, onStart, onToggleSave, onSaveAssumptions }: {
   scored: Scored
   profile: IncomeProfile
   tracked?: Opportunity
+  saved: boolean
+  playbook: Playbook
   onBack: () => void
   onStart: (a: ProjectionAssumptions) => void
+  onToggleSave: () => void
   onSaveAssumptions: (a: ProjectionAssumptions) => void
 }) {
   const c = scored.item
   const showcase = profile.projects.filter((p) => c.showcase.keywords.some((k) => `${p.name} ${p.description}`.toLowerCase().includes(k)))
+  const first = c.stages[0]!.tasks[0]!
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft />All opportunities</Button>
+        <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft />Discover</Button>
         <span className="flex-1" />
-        {tracked ? <Badge tone="positive">In your projects</Badge> : <Button onClick={() => onStart(c.defaults)}><Play />Start as a project</Button>}
+        {tracked ? <Badge tone="positive">In My opportunities</Badge> : <>
+          <Button variant="outline" onClick={onToggleSave} aria-pressed={saved}>{saved ? <BookmarkCheck /> : <Bookmark />}{saved ? 'Saved' : 'Save for later'}</Button>
+          <Button onClick={() => onStart(c.defaults)}><Play />Add to My opportunities</Button>
+        </>}
       </div>
 
       <Card>
-        <CardHeader title={<span className="text-xl">{c.name}</span>} description={`${c.category} · ${c.difficulty}`}
-          action={<Badge tone={scored.score >= 70 ? 'positive' : scored.score >= 55 ? 'warning' : 'neutral'} className="num text-sm">{scored.score}/100</Badge>} />
+        <CardHeader title={<span className="text-xl">{c.name}</span>}
+          description={<span className="flex flex-wrap items-center gap-1.5">{c.category} · {c.difficulty} · {c.incomeModel}<Badge>{isLongTerm(c) ? 'Longer term' : 'Short term'}</Badge></span>}
+          action={<Badge tone={scored.score >= 70 ? 'positive' : scored.score >= 55 ? 'warning' : 'neutral'} className="num text-sm" title="Suitability score">{scored.score}/100</Badge>} />
         <CardBody className="grid gap-4 text-sm">
-          <p className="rounded-md bg-accent-soft/50 px-3 py-2"><span className="font-medium">What to do: </span>{c.summary}</p>
-          <dl className="grid gap-3 md:grid-cols-2">
-            <Def label="The problem you solve">{c.problem}</Def>
-            <Def label="Who pays">{c.customer}</Def>
-            <Def label="Why it suits you">{whyBest(scored)}</Def>
-            <Def label="Why it is commercially viable">{c.whyViable}</Def>
+          <dl className="grid grid-cols-2 gap-3 rounded-md bg-surface-2/60 px-3 py-2 sm:grid-cols-4">
+            <Def label="Start-up cost">{c.startupCostCents ? formatMoney(c.startupCostCents) : 'R0'}</Def>
+            <Def label="First income in about">{c.weeksToFirstIncome} weeks</Def>
+            <Def label="Time needed">{c.minHoursPerWeek}+ hours a week</Def>
+            <Def label="Earning model">{c.pricing}</Def>
           </dl>
+          <p className="rounded-md border border-accent/40 bg-accent-soft/50 px-3 py-2"><span className="font-medium">Your first practical action: </span>{first}</p>
         </CardBody>
       </Card>
 
-      <ScoreCard scored={scored} />
+      <Card>
+        <CardHeader title="The opportunity" />
+        <CardBody>
+          <ol className="grid gap-4 text-sm md:grid-cols-2">
+            <Section n={1} title="What it is">{c.summary}</Section>
+            <Section n={2} title="What problem it solves">{c.problem}</Section>
+            <Section n={3} title="Who the potential customers are">{c.customer}</Section>
+            <Section n={4} title="Why it suits you">
+              {whyBest(scored)}
+              <span className="mt-2 flex flex-wrap gap-1">
+                {scored.matched.map((m) => <Badge key={m.name} tone="positive"><Check className="size-3" />{m.name} · {m.level}</Badge>)}
+                {scored.missing.map((s) => <Badge key={s} tone="negative"><X className="size-3" />{s}</Badge>)}
+              </span>
+            </Section>
+          </ol>
+        </CardBody>
+      </Card>
 
       <Card>
-        <CardHeader title="What you need to get started" />
+        <CardHeader title={<><Num n={5} />What you need to get started</>} />
         <CardBody className="grid gap-4 text-sm md:grid-cols-2">
+          <div><p className="text-xs font-medium text-muted">Money</p><p className="mt-1">{c.costsNote}</p></div>
           <div>
-            <p className="text-xs font-medium text-muted">Skills</p>
-            <div className="mt-1 flex flex-wrap gap-1">
-              {scored.matched.map((m) => <Badge key={m.name} tone="positive"><Check className="size-3" />{m.name} · {m.level}</Badge>)}
-              {scored.missing.map((s) => <Badge key={s} tone="negative"><X className="size-3" />{s}</Badge>)}
-              {c.otherSkills.map((s) => <Badge key={s}>{s}</Badge>)}
-            </div>
+            <p className="text-xs font-medium text-muted">Other useful skills</p>
+            <div className="mt-1 flex flex-wrap gap-1">{c.otherSkills.map((s) => <Badge key={s}>{s}</Badge>)}</div>
           </div>
-          <div><p className="text-xs font-medium text-muted">Initial costs</p><p className="mt-1">{c.costsNote}</p></div>
           <List label="Software and tools" items={c.tools} />
           <List label="Knowledge you may need to add" items={c.knowledgeGaps} />
           <div className="md:col-span-2">
@@ -65,29 +87,49 @@ export function OpportunityGuide({ scored, profile, tracked, onBack, onStart, on
       </Card>
 
       <Card>
-        <CardHeader title="Step-by-step plan" description={tracked ? 'Tick these off in My projects.' : 'Start this as a project to get these as a checklist with deadlines.'} />
-        <CardBody>
-          <ol className="grid gap-4">
-            {c.stages.map((s, i) => (
-              <li key={s.title}>
-                <p className="font-medium">Stage {i + 1}: {s.title}</p>
-                <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{s.tasks.map((t) => <li key={t}>{t}</li>)}</ul>
-              </li>
-            ))}
-          </ol>
+        <CardHeader title={<><Num n={6} />How to find your first customer</>} description={`Playbook for ${playbook.label.toLowerCase()}. These are research suggestions, not verified leads: Ledgerline never invents customers or contact details.`} />
+        <CardBody className="grid gap-5">
+          <FirstCustomerSteps playbook={playbook} />
+          <Templates playbook={playbook} firstMessage={c.outreach.message} firstContext={c.outreach.context} />
         </CardBody>
       </Card>
 
       <Card>
-        <CardHeader title="Outreach message" description={c.outreach.context}
-          action={<Button size="sm" variant="outline" onClick={async () => { await navigator.clipboard.writeText(c.outreach.message); toast.success('Copied') }}><Copy />Copy</Button>} />
-        <CardBody>
-          <pre className="whitespace-pre-wrap rounded-md bg-surface-2/60 p-3 font-sans text-sm">{c.outreach.message}</pre>
-          <p className="mt-2 text-xs text-muted">Replace every [bracket] with real details. Only use publicly listed business contact details, and stop after two follow-ups with no reply.</p>
+        <CardHeader title={<><Num n={7} />How you make money</>} description={`${c.incomeModel}. ${c.pricing}.`} />
+        <CardBody className="pt-0 text-sm text-muted">Adjust the assumptions below. They are illustrative, not guaranteed earnings or verified market rates.</CardBody>
+      </Card>
+      <Projection key={tracked?.id ?? c.key} scored={scored} initial={tracked?.assumptions ?? c.defaults} canSave={!!tracked} onSave={onSaveAssumptions} />
+
+      <Card>
+        <CardHeader title={<><Num n={8} />Challenges to expect</>} />
+        <CardBody className="text-sm">
+          <ul className="list-disc space-y-1 pl-5">{c.challenges.map((t) => <li key={t}>{t}</li>)}</ul>
+          <p className="mt-3 text-muted">{c.validate}</p>
         </CardBody>
       </Card>
 
-      <Projection key={tracked?.id ?? c.key} scored={scored} initial={tracked?.assumptions ?? c.defaults} canSave={!!tracked} onSave={onSaveAssumptions} />
+      <Card>
+        <CardHeader title={<><Num n={9} />Your first practical action</>} description={tracked ? 'It is the first task in your checklist under My opportunities.' : 'Add the opportunity to get the full plan below as a checklist with deadlines.'} />
+        <CardBody className="grid gap-4 text-sm">
+          <p className="font-medium">{first}</p>
+          <details>
+            <summary className="cursor-pointer text-[13px] text-accent">The full step-by-step plan ({c.stages.reduce((n, s) => n + s.tasks.length, 0)} tasks)</summary>
+            <ol className="mt-3 grid gap-4">
+              {c.stages.map((s, i) => (
+                <li key={s.title}>
+                  <p className="font-medium">Stage {i + 1}: {s.title}</p>
+                  <ul className="mt-1 list-disc space-y-1 pl-5">{s.tasks.map((t) => <li key={t}>{t}</li>)}</ul>
+                </li>
+              ))}
+            </ol>
+          </details>
+        </CardBody>
+      </Card>
+
+      <details className="rounded-lg border border-border bg-surface">
+        <summary className="cursor-pointer px-5 py-3 text-sm font-medium">How the suitability score was worked out</summary>
+        <div className="px-0 pb-1"><ScoreCard scored={scored} /></div>
+      </details>
 
       <Card>
         <CardHeader title="Practical resources" description="General starting points, not live research. Links open external sites." />
@@ -106,12 +148,67 @@ export function OpportunityGuide({ scored, profile, tracked, onBack, onStart, on
   )
 }
 
+const Num = ({ n }: { n: number }) => <span className="mr-2 inline-flex size-5 items-center justify-center rounded-full bg-accent-soft text-xs font-semibold text-accent num">{n}</span>
+
+function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
+  return <li><p className="flex items-center font-medium"><Num n={n} />{title}</p><div className="mt-1 pl-7">{children}</div></li>
+}
+
 function Def({ label, children }: { label: string; children: React.ReactNode }) {
   return <div><dt className="text-xs font-medium text-muted">{label}</dt><dd className="mt-0.5">{children}</dd></div>
 }
 
 function List({ label, items }: { label: string; items: string[] }) {
   return <div><p className="text-xs font-medium text-muted">{label}</p><ul className="mt-1 list-disc pl-5">{items.map((t) => <li key={t}>{t}</li>)}</ul></div>
+}
+
+/** The five first-customer steps. `current` (0–4, or 5 when a lead has paid) highlights where you are. */
+export function FirstCustomerSteps({ playbook, current }: { playbook: Playbook; current?: number }) {
+  return (
+    <ol className="grid gap-3">
+      {playbook.steps.map((s, i) => {
+        const done = current !== undefined && i < current
+        const here = current === i
+        return (
+          <li key={s.title} className={cn('rounded-md border px-3 py-2 text-sm', here ? 'border-accent/60 bg-accent-soft/40' : 'border-border')}>
+            <p className="flex items-center gap-2 font-medium">
+              <span className={cn('inline-flex size-5 items-center justify-center rounded-full text-xs num', done ? 'bg-positive text-accent-foreground' : 'bg-surface-2')}>{done ? <Check className="size-3" /> : i + 1}</span>
+              {s.title}{here ? <Badge tone="accent">You are here</Badge> : null}
+            </p>
+            <ul className={cn('mt-1 list-disc space-y-0.5 pl-12', done && 'text-muted')}>{s.points.map((p) => <li key={p}>{p}</li>)}</ul>
+          </li>
+        )
+      })}
+    </ol>
+  )
+}
+
+/** Reusable messages: first contact (from the opportunity), follow-up, reply to interest, proposal. */
+export function Templates({ playbook, firstMessage, firstContext }: { playbook: Playbook; firstMessage: string; firstContext: string }) {
+  const items = [
+    { title: 'First message', note: firstContext, text: firstMessage },
+    { title: 'Follow-up (after 4–5 days)', note: 'Send once. Stop after two follow-ups with no reply.', text: playbook.followUp },
+    { title: 'Reply when someone is interested', note: 'Answer the same day and move to a short call.', text: playbook.interested },
+    { title: 'Proposal', note: 'Send after the conversation, once you understand the problem.', text: playbook.proposal },
+  ]
+  return (
+    <div>
+      <p className="text-xs font-medium text-muted">Templates · channels: {playbook.channels.join(', ').toLowerCase()}</p>
+      <div className="mt-2 grid gap-2">
+        {items.map((t) => (
+          <details key={t.title} className="rounded-md border border-border">
+            <summary className="cursor-pointer px-3 py-2 text-sm font-medium">{t.title}</summary>
+            <div className="px-3 pb-3">
+              <p className="text-xs text-muted">{t.note}</p>
+              <pre className="mt-2 whitespace-pre-wrap rounded-md bg-surface-2/60 p-3 font-sans text-sm">{t.text}</pre>
+              <Button size="sm" variant="outline" className="mt-2" onClick={async () => { await navigator.clipboard.writeText(t.text); toast.success('Copied') }}><Copy />Copy</Button>
+            </div>
+          </details>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted">Replace every [bracket] with real details. Only use contact details people or businesses publish themselves (POPIA).</p>
+    </div>
+  )
 }
 
 export function ScoreCard({ scored }: { scored: Scored }) {

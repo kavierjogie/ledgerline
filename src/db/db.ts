@@ -4,9 +4,9 @@ import type {
   InvestmentFlow, InvestmentValuation, Opportunity, RecurringRule, Setting, Transaction,
 } from './schema'
 import { defaultCategories } from './defaults'
-import { migrateV1toV2, migrateV2toV3 } from '@/lib/migrate'
+import { migrateV1toV2, migrateV2toV3, migrateV3toV4 } from '@/lib/migrate'
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 export const REAL_DB = 'ledgerline'
 export const DEMO_DB = 'ledgerline-demo'
 
@@ -66,6 +66,11 @@ export class LedgerDB extends Dexie {
     // v3: opportunity execution tracker. No index changes; only the 'planning' status is renamed.
     this.version(3).stores({}).upgrade(async (tx) => {
       const m = migrateV2toV3({ opportunities: await tx.table('opportunities').toArray() })
+      await tx.table('opportunities').bulkPut(m.opportunities)
+    })
+    // v4: income milestones, first-customer workflow, outstanding payments. No index changes.
+    this.version(4).stores({}).upgrade(async (tx) => {
+      const m = migrateV3toV4({ opportunities: await tx.table('opportunities').toArray() })
       await tx.table('opportunities').bulkPut(m.opportunities)
     })
     // Seed default categories on first creation only.

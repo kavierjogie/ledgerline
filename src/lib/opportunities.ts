@@ -8,10 +8,12 @@ import { type IncomeProfile, type Opportunity, type OpportunityStatus, type Oppo
 import { opportunityResults, summarise } from './cashflow'
 import { addDaysISO, type ISODate } from './dates'
 import { formatMoney, type Cents } from './money'
-import { OPPORTUNITY_CATALOG, type CatalogItem } from './opportunityCatalog'
+import { CATEGORIES, INCOME_MODELS, OPPORTUNITY_CATALOG, type CatalogItem, type Category, type IncomeModel, type PlaybookKey } from './opportunityCatalog'
+import { PLAYBOOKS, acquisitionStep } from './acquisition'
+import type { MilestoneProgress } from './milestones'
 export { DEFAULT_PROFILE, parseProfile } from './profile'
 
-export { OPPORTUNITY_CATALOG, type CatalogItem }
+export { CATEGORIES, INCOME_MODELS, OPPORTUNITY_CATALOG, type CatalogItem, type Category, type IncomeModel }
 export const catalogItem = (key?: string) => OPPORTUNITY_CATALOG.find((c) => c.key === key)
 
 // ── Profile ─────────────────────────────────────────────────────────────────────────────────
@@ -140,34 +142,67 @@ export function recommend(profile: IncomeProfile, ctx: FinancialContext, history
   return catalog.map((c) => scoreOpportunity(c, profile, ctx, history)).sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
 }
 
-export interface Highlight { title: string; scored: Scored; why: string }
+export type PickKind = 'start-now' | 'fastest' | 'long-term'
+export interface Pick { kind: PickKind; title: string; scored: Scored; why: string }
 
-/** The dashboard picks. Only opportunities you aren't already pursuing. */
-export function highlights(ranked: readonly Scored[]): Highlight[] {
+const factor = (s: Scored, key: keyof typeof WEIGHTS) => s.factors.find((f) => f.key === key)!.value
+
+/**
+ * Practical to start now: existing skills, low cost, accessible (easy to start, customers not too
+ * hard to find, quick to launch), fits your hours; 30% is your overall score.
+ */
+export const startNowValue = (s: Scored) =>
+  (0.3 * factor(s, 'skills') + 0.2 * factor(s, 'cost') + 0.15 * factor(s, 'ease') + 0.15 * factor(s, 'demand') + 0.1 * factor(s, 'time') + 0.1 * factor(s, 'speed')) * 0.7 + (s.score / 100) * 0.3
+
+/**
+ * The three dashboard picks, always three different opportunities you aren't already pursuing.
+ * "Fastest" only considers opportunities where you have at least half the skill fit, so the
+ * quickest route is one you could realistically take.
+ */
+export function picks(ranked: readonly Scored[]): Pick[] {
   const pool = ranked.filter((r) => !r.tracked)
   if (!pool.length) return []
-  const best = pool[0]!
-  // Each pick prefers an opportunity not already shown, so the four cards offer real alternatives.
-  const shown = new Set([best])
-  const by = (cmp: (a: Scored, b: Scored) => number) => {
-    const rest = pool.filter((p) => !shown.has(p))
-    const pick = [...(rest.length ? rest : pool)].sort((a, b) => cmp(a, b) || b.score - a.score)[0]!
-    shown.add(pick)
+  const shown = new Set<Scored>()
+  const take = (from: Scored[], cmp: (a: Scored, b: Scored) => number) => {
+    const rest = from.filter((p) => !shown.has(p))
+    const pick = [...(rest.length ? rest : pool.filter((p) => !shown.has(p)))].sort((a, b) => cmp(a, b) || b.score - a.score)[0]
+    if (pick) shown.add(pick)
     return pick
   }
-  const cheapest = by((a, b) => a.item.startupCostCents - b.item.startupCostCents)
-  const fastest = by((a, b) => a.item.weeksToFirstIncome - b.item.weeksToFirstIncome)
-  const longTerm = by((a, b) => longTermValue(b) - longTermValue(a))
-  return [
-    { title: 'Best opportunity to start with', scored: best, why: whyBest(best) },
-    { title: 'Lowest cost', scored: cheapest, why: cheapest.item.startupCostCents === 0 ? 'No money needed up front.' : `About ${formatMoney(cheapest.item.startupCostCents)} to start.` },
-    { title: 'Fastest route to first income', scored: fastest, why: `First payment possible in about ${fastest.item.weeksToFirstIncome} weeks.` },
-    { title: 'Best long-term opportunity', scored: longTerm, why: 'Strongest mix of recurring income, scalability and income potential that you can realistically start.' },
-  ]
+  const start = take(pool, (a, b) => startNowValue(b) - startNowValue(a))!
+  const capable = pool.filter((p) => factor(p, 'skills') >= 0.5)
+  const fastest = take(capable.length ? capable : pool, (a, b) => a.item.weeksToFirstIncome - b.item.weeksToFirstIncome)
+  const longTerm = take(pool, (a, b) => longTermValue(b) - longTermValue(a))
+  const out: Pick[] = [{ kind: 'start-now', title: 'Best to start now', scored: start, why: whyStartNow(start) }]
+  if (fastest) {
+    const quicker = start.item.weeksToFirstIncome < fastest.item.weeksToFirstIncome ? ` Only “${start.item.name}” (best to start now) is quicker.` : ''
+    out.push({ kind: 'fastest', title: 'Fastest route to first income', scored: fastest, why: whyFastest(fastest) + quicker })
+  }
+  if (longTerm) out.push({ kind: 'long-term', title: 'Best long-term potential', scored: longTerm, why: whyLongTerm(longTerm) })
+  return out
 }
 
+function whyStartNow(s: Scored) {
+  const c = s.item
+  const req = c.skills.length
+  return [
+    `You already have ${s.matched.length} of the ${req} core skills${s.missing.length ? ` (still to learn: ${s.missing.join(', ')})` : ''}.`,
+    c.startupCostCents === 0 ? 'No money needed up front.' : `About ${formatMoney(c.startupCostCents)} to start.`,
+    `${c.difficulty} difficulty, about ${c.minHoursPerWeek} hours a week.`,
+  ].join(' ')
+}
+function whyFastest(s: Scored) {
+  const c = s.item
+  return `A first payment is realistic in about ${c.weeksToFirstIncome} weeks if you work the plan: ${c.incomeModel.toLowerCase()}, with ${ratingWord(c.ratings.demand)} demand to find the first customer (an estimate to validate).`
+}
+function whyLongTerm(s: Scored) {
+  const r = s.item.ratings
+  return `${cap(ratingWord(r.recurring)!)} chance of repeat income and ${ratingWord(r.scalability)} room to grow beyond your own hours (${s.item.incomeModel.toLowerCase()}). Slower to start: about ${s.item.weeksToFirstIncome} weeks to first income.`
+}
+const cap = (t: string) => t[0]!.toUpperCase() + t.slice(1)
+
 /** Long-term upside, but only counted as far as you can actually get it going. */
-const longTermValue = (s: Scored) => (s.item.ratings.recurring + s.item.ratings.scalability + s.item.ratings.income) / 15 * 0.6 + (s.score / 100) * 0.4
+export const longTermValue = (s: Scored) => (s.item.ratings.recurring + s.item.ratings.scalability + s.item.ratings.income) / 15 * 0.6 + (s.score / 100) * 0.4
 
 /** Plain-language reason built from the factors that contributed most. */
 export function whyBest(s: Scored) {
@@ -252,12 +287,182 @@ export function trackerTotals(opps: readonly Opportunity[], txs: readonly Transa
   return { revenue, costs, profit: revenue - costs, active: opps.filter((o) => isActive(o.status)).length }
 }
 
-/** A new tracked project from a catalogue opportunity, with the guide's tasks as its checklist. */
-export function projectFromCatalog(c: CatalogItem) {
+/** A new active opportunity from a catalogue item, with the guide's tasks as its checklist. */
+export function projectFromCatalog(c: CatalogItem, startedOn?: ISODate) {
   return {
-    catalogKey: c.key, name: c.name, description: c.summary, skills: [...c.skills], startupCost: formatMoney(c.startupCostCents),
+    catalogKey: c.key, name: c.name, category: c.category, ...(startedOn ? { startedOn } : {}), description: c.summary, skills: [...c.skills], startupCost: formatMoney(c.startupCostCents),
     timeCommitment: `${c.minHoursPerWeek}+ hours a week`, earningModel: c.pricing, difficulty: c.difficulty,
     firstSteps: [c.stages[0]!.tasks[0]!], status: 'not-started' as const, tasks: tasksFromGuide(c),
     estimatedCostCents: c.startupCostCents, estimatedMonthlyCents: project(c.defaults).revenue, assumptions: { ...c.defaults },
   }
+}
+
+// ── Categories and playbooks for any opportunity (catalogue or your own) ────────────────────
+
+/** Your own ideas are matched to the closest playbook through their category. */
+const CATEGORY_PLAYBOOK: Record<Category, PlaybookKey> = {
+  'Small business websites': 'local-business', 'Business automation': 'business-client', 'Custom software development': 'business-client',
+  'Digital products': 'product', 'Other income': 'freelance',
+}
+export const categoryOf = (o: Opportunity): Category => {
+  const c = catalogItem(o.catalogKey)?.category ?? o.category
+  return (CATEGORIES as readonly string[]).includes(c ?? '') ? (c as Category) : 'Other income'
+}
+export const playbookOf = (o: Opportunity) => PLAYBOOKS[catalogItem(o.catalogKey)?.playbook ?? CATEGORY_PLAYBOOK[categoryOf(o)]]
+
+// ── Discover filters ────────────────────────────────────────────────────────────────────────
+
+/** Short term = a realistic first payment within 6 weeks. Digital products are always long term. */
+export const isLongTerm = (c: CatalogItem) => c.category === 'Digital products' || c.weeksToFirstIncome > 6
+
+export interface DiscoverFilters {
+  category: Category | ''
+  cost: '' | 'free' | 'under-500' | 'under-2000'
+  difficulty: '' | CatalogItem['difficulty']
+  time: '' | 'up-to-4' | 'up-to-8' | 'more'
+  model: IncomeModel | ''
+  horizon: '' | 'short' | 'long'
+}
+export const NO_FILTERS: DiscoverFilters = { category: '', cost: '', difficulty: '', time: '', model: '', horizon: '' }
+
+export function matchesFilters(c: CatalogItem, f: DiscoverFilters) {
+  const costMax = { '': Infinity, free: 0, 'under-500': 50_000, 'under-2000': 200_000 }[f.cost]
+  const hours = c.minHoursPerWeek
+  const timeOk = f.time === '' || (f.time === 'up-to-4' ? hours <= 4 : f.time === 'up-to-8' ? hours <= 8 : hours > 8)
+  return (!f.category || c.category === f.category) && c.startupCostCents <= costMax && (!f.difficulty || c.difficulty === f.difficulty)
+    && timeOk && (!f.model || c.incomeModel === f.model) && (!f.horizon || (f.horizon === 'long') === isLongTerm(c))
+}
+
+// ── Per-opportunity finances (actual money only) ────────────────────────────────────────────
+
+const customerKey = (s: string) => s.trim().toLowerCase()
+
+/**
+ * Everything is from recorded entries linked to the opportunity, dated up to today. Outstanding
+ * payments are kept apart: they become income only when marked as received.
+ */
+export function opportunityFinance(o: Opportunity, txs: readonly Transaction[], today: ISODate) {
+  let revenue = 0, costs = 0, startupCosts = 0, namedRevenue = 0, unnamedPayments = 0
+  const payments = new Map<string, number>()
+  for (const t of txs) {
+    if (t.opportunityId !== o.id || t.date > today) continue
+    if (t.kind === 'income') {
+      revenue += t.amountCents
+      const name = t.customer?.trim()
+      if (name) { namedRevenue += t.amountCents; payments.set(customerKey(name), (payments.get(customerKey(name)) ?? 0) + 1) } else unnamedPayments++
+    } else if (t.kind === 'expense') {
+      costs += t.amountCents
+      if (t.startup) startupCosts += t.amountCents
+    }
+  }
+  const outstandingItems = o.outstanding ?? []
+  const customers = payments.size
+  const profit = revenue - costs
+  const hours = o.hoursInvested ?? 0
+  return {
+    revenue, costs, startupCosts, profit,
+    outstanding: outstandingItems.reduce((s, x) => s + x.amountCents, 0),
+    overdue: outstandingItems.filter((x) => x.dueDate && x.dueDate < today),
+    customers,
+    repeatCustomers: [...payments.values()].filter((n) => n > 1).length,
+    unnamedPayments,
+    avgPerCustomer: customers ? Math.round(namedRevenue / customers) : null,
+    hours,
+    profitPerHour: hours > 0 ? Math.round(profit / hours) : null,
+  }
+}
+export type OpportunityFinance = ReturnType<typeof opportunityFinance>
+
+// ── Dashboard ───────────────────────────────────────────────────────────────────────────────
+
+export function dashboardSummary(opps: readonly Opportunity[], saved: readonly string[], ranked: readonly Scored[], today: ISODate) {
+  const active = opps.filter((o) => isActive(o.status))
+  const tasks = active.flatMap((o) => (o.tasks ?? []).map((task) => ({ task, opportunity: o })))
+  const soon = addDaysISO(today, 14)
+  const deadlines = [
+    ...tasks.filter(({ task }) => !task.done && task.dueDate && task.dueDate <= soon).map(({ task, opportunity }) => ({ date: task.dueDate!, label: task.text, opportunity })),
+    ...active.flatMap((o) => (o.outstanding ?? []).filter((x) => x.dueDate && x.dueDate <= soon).map((x) => ({ date: x.dueDate!, label: `Payment due: ${formatMoney(x.amountCents)} from ${x.customer}`, opportunity: o }))),
+  ].sort((a, b) => a.date.localeCompare(b.date))
+  const tracked = new Set(opps.filter((o) => o.status !== 'abandoned').map((o) => o.catalogKey))
+  let outstanding = 0
+  for (const o of opps) outstanding += (o.outstanding ?? []).reduce((s, x) => s + x.amountCents, 0)
+  return {
+    recommended: ranked.filter((r) => !r.tracked && r.score >= 55).length,
+    saved: saved.filter((k) => catalogItem(k) && !tracked.has(k)).length,
+    active: active.length,
+    earning: opps.filter((o) => o.status === 'earning').length,
+    completed: opps.filter((o) => o.status === 'completed').length,
+    tasksDone: tasks.filter((t) => t.task.done).length,
+    tasksRemaining: tasks.filter((t) => !t.task.done).length,
+    deadlines,
+    outstanding,
+  }
+}
+
+// ── The single next action ──────────────────────────────────────────────────────────────────
+
+export interface NextAction { title: string; detail: string; opportunityId?: string; catalogKey?: string }
+
+const FOCUS_ORDER: OpportunityStatus[] = ['earning', 'in-progress', 'finding-customers', 'preparing', 'researching', 'not-started']
+
+/**
+ * One concrete next step towards the current milestone. Rules, in order: chase an overdue payment;
+ * with nothing active, start the best pick (or a saved one); before the first income, move the
+ * focus opportunity along its first-customer playbook; after it, find more and repeat customers.
+ */
+export function nextAction(input: {
+  opps: readonly Opportunity[]; txs: readonly Transaction[]; saved: readonly string[]; picks: readonly Pick[]; milestone: MilestoneProgress; today: ISODate
+}): NextAction | null {
+  const { opps, txs, saved, milestone, today } = input
+  const goal = milestone.current === null ? '' : ` (${formatMoney(milestone.remaining)} to go to ${milestone.milestones[milestone.current]!.title})`
+  const active = opps.filter((o) => isActive(o.status)).sort((a, b) => FOCUS_ORDER.indexOf(a.status) - FOCUS_ORDER.indexOf(b.status) || (progress(b.tasks) ?? 0) - (progress(a.tasks) ?? 0))
+
+  for (const o of active) {
+    const late = opportunityFinance(o, txs, today).overdue[0]
+    if (late) return { title: `Follow up on ${formatMoney(late.amountCents)} owed by ${late.customer}`, detail: `It was due on ${late.dueDate}. When it arrives, mark it as received in ${o.name} so it counts${goal}.`, opportunityId: o.id }
+  }
+
+  const focus = active[0]
+  if (!focus) {
+    const tracked = new Set(opps.map((o) => o.catalogKey))
+    const savedItem = saved.map(catalogItem).find((c) => c && !tracked.has(c.key))
+    if (savedItem) return { title: `Decide on “${savedItem.name}”`, detail: `You saved it for later. Open it, check the first-customer plan, and add it to My opportunities if it still fits${goal}.`, catalogKey: savedItem.key }
+    const best = input.picks[0]
+    if (best) return { title: `Start “${best.scored.item.name}”`, detail: `${best.title}${goal}. First step: ${best.scored.item.stages[0]!.tasks[0]}`, catalogKey: best.scored.item.key }
+    return null
+  }
+
+  const f = opportunityFinance(focus, txs, today)
+  if (f.revenue === 0) { const n = opportunityNextStep(focus, txs, today); return { ...n, detail: `${n.detail}${goal}` } }
+  if (milestone.current === 1 && f.customers <= 1) {
+    return { title: `Find your next customer for ${focus.name}`, detail: `Ask your first customer for a testimonial and one referral, and contact two new leads this week${goal}.`, opportunityId: focus.id }
+  }
+  if (milestone.current === 2 && f.repeatCustomers === 0 && (catalogItem(focus.catalogKey)?.ratings.recurring ?? 3) >= 3) {
+    return { title: `Offer a recurring service to your ${focus.name} customers`, detail: `Repeat income is the most reliable way to reach a consistent amount each month${goal}.`, opportunityId: focus.id }
+  }
+  const task = nextTask(focus.tasks)
+  if (task) return { title: task.text, detail: `${focus.name}${goal}.`, opportunityId: focus.id }
+  return { title: `Plan the next step for ${focus.name}`, detail: `Every task is done. Add the next tasks, or record new income as it comes in${goal}.`, opportunityId: focus.id }
+}
+
+/** The next step for one opportunity: chase late payments, then work towards the first paying customer, then the checklist. */
+export function opportunityNextStep(o: Opportunity, txs: readonly Transaction[], today: ISODate): NextAction {
+  const f = opportunityFinance(o, txs, today)
+  const late = f.overdue[0]
+  if (late) return { title: `Follow up on ${formatMoney(late.amountCents)} owed by ${late.customer}`, detail: `Due ${late.dueDate}. Mark it as received when it arrives.`, opportunityId: o.id }
+  const task = nextTask(o.tasks)
+  if (f.revenue === 0) {
+    const pb = playbookOf(o)
+    const step = acquisitionStep(o.prospects)
+    const won = (o.prospects ?? []).find((p) => p.stage === 'won')
+    if (won) return { title: `Deliver for ${won.name} and record the payment`, detail: `Once the money is in, record it here: that is your first paying customer for ${o.name}.`, opportunityId: o.id }
+    // Still setting up the service: finish the preparation stage before chasing customers.
+    if (step === 0 && task && task.stage === 0 && ['not-started', 'researching', 'preparing'].includes(o.status)) {
+      return { title: task.text, detail: `Preparing ${o.name}. After that, the first-customer plan starts with: ${pb.steps[0].points[0]}`, opportunityId: o.id }
+    }
+    const s = pb.steps[Math.min(step, 4)]!
+    return { title: `${s.title} for ${o.name}`, detail: s.points[0]!, opportunityId: o.id }
+  }
+  if (task) return { title: task.text, detail: o.name, opportunityId: o.id }
+  return { title: `Plan the next step for ${o.name}`, detail: 'Every task is done. Add your next tasks, or record new income as it comes in.', opportunityId: o.id }
 }

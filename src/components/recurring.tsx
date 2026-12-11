@@ -224,18 +224,19 @@ export function OccurrenceList({ items, emptyText }: { items: readonly Occurrenc
 
 // ── One-off entries: additional income and opportunity costs ────────────────────────────────
 
-interface EntryForm { name: string; amount: Cents | null; date: string; opportunityId: string; description: string }
+interface EntryForm { name: string; amount: Cents | null; date: string; opportunityId: string; description: string; customer: string; startup: boolean }
 
 function EntryDialog({ open, onOpenChange, kind, entry, opportunityId }: { open: boolean; onOpenChange: (o: boolean) => void; kind: 'income' | 'expense'; entry?: Transaction; opportunityId?: string }) {
   const opps = useOpportunities()
-  const init = (): EntryForm => ({ name: entry?.name ?? '', amount: entry?.amountCents ?? null, date: entry?.date ?? today(), opportunityId: entry?.opportunityId ?? opportunityId ?? '', description: entry?.description ?? '' })
+  const init = (): EntryForm => ({ name: entry?.name ?? '', amount: entry?.amountCents ?? null, date: entry?.date ?? today(), opportunityId: entry?.opportunityId ?? opportunityId ?? '', description: entry?.description ?? '', customer: entry?.customer ?? '', startup: entry?.startup ?? false })
   const [f, setF] = React.useState(init)
   const [tried, setTried] = React.useState(false)
   React.useEffect(() => { if (open) { setF(init()); setTried(false) } }, [open, entry, opportunityId]) // eslint-disable-line react-hooks/exhaustive-deps
   const set = <K extends keyof EntryForm>(k: K, v: EntryForm[K]) => setF((p) => ({ ...p, [k]: v }))
   const errors = { name: !f.name.trim() ? 'Give it a name' : undefined, amount: !f.amount ? 'Enter an amount above zero' : undefined, date: !isValidISODate(f.date) ? 'Choose a valid date' : undefined }
   const valid = !errors.name && !errors.amount && !errors.date
-  const oppName = opps.find((o) => o.id === f.opportunityId)?.name
+  const opp = opps.find((o) => o.id === f.opportunityId)
+  const oppName = opp?.name
 
   async function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -244,6 +245,8 @@ function EntryDialog({ open, onOpenChange, kind, entry, opportunityId }: { open:
     await saveTransaction({
       ...entry, kind, name: f.name.trim(), amountCents: f.amount!, date: f.date, categoryId: entry?.categoryId ?? '',
       opportunityId: f.opportunityId || undefined, description: f.description.trim() || undefined,
+      customer: kind === 'income' && f.customer.trim() ? f.customer.trim() : undefined,
+      startup: kind === 'expense' && f.startup ? true : undefined,
     })
     toast.success(entry ? 'Entry updated' : kind === 'income' ? 'Income recorded' : 'Cost recorded')
     onOpenChange(false)
@@ -269,6 +272,18 @@ function EntryDialog({ open, onOpenChange, kind, entry, opportunityId }: { open:
               {opps.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
             </NativeSelect>
           </Field>
+        ) : null}
+        {kind === 'income' && f.opportunityId ? (
+          <Field label="Customer (optional)" htmlFor="e-cust" hint="Used to count customers and repeat customers. Use the same name each time.">
+            <Input id="e-cust" list="e-cust-list" value={f.customer} maxLength={120} onChange={(e) => set('customer', e.target.value)} />
+            <datalist id="e-cust-list">{[...new Set([...(opp?.prospects ?? []).map((p) => p.name), ...(opp?.outstanding ?? []).map((x) => x.customer)])].map((n) => <option key={n} value={n} />)}</datalist>
+          </Field>
+        ) : null}
+        {kind === 'expense' ? (
+          <label className="flex items-center justify-between gap-3 text-sm">
+            <span>Start-up cost <span className="text-muted">(a once-off set-up cost, not a running cost)</span></span>
+            <Switch checked={f.startup} onCheckedChange={(v) => set('startup', v)} aria-label="Start-up cost" />
+          </label>
         ) : null}
         <Field label="Notes (optional)" htmlFor="e-desc"><Textarea id="e-desc" rows={2} maxLength={1000} value={f.description} onChange={(e) => set('description', e.target.value)} /></Field>
       </form>
@@ -298,7 +313,7 @@ export function EntryList({ entries, onEdit, opportunityName, emptyText }: { ent
               <span className="w-20 shrink-0 text-xs text-muted num">{formatDate(e.date)}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{e.name}</p>
-                {opp || e.description ? <p className="truncate text-xs text-muted">{[opp, e.description].filter(Boolean).join(' · ')}</p> : null}
+                {opp || e.customer || e.description ? <p className="truncate text-xs text-muted">{[opp, e.customer, e.description].filter(Boolean).join(' · ')}</p> : null}
               </div>
               <Amount cents={e.amountCents} tone={e.kind === 'income' ? 'income' : 'expense'} className="text-sm" />
               <Button size="icon-sm" variant="ghost" aria-label={`Edit ${e.name}`} onClick={() => onEdit(e)}><Pencil /></Button>

@@ -1,7 +1,7 @@
 import Dexie from 'dexie'
 import { afterEach, describe, expect, it } from 'vitest'
-import { LedgerDB } from '@/db/db'
-import { migrateV1toV2, migrateV2toV3 } from '@/lib/migrate'
+import { LedgerDB, SCHEMA_VERSION } from '@/db/db'
+import { migrateV1toV2, migrateV2toV3, migrateV3toV4 } from '@/lib/migrate'
 import { parseBackup } from '@/lib/backup'
 import { stamp } from './fixtures'
 
@@ -72,7 +72,7 @@ describe('IndexedDB upgrade', () => {
 
     const db = new LedgerDB(name)
     await db.open()
-    expect(db.verno).toBe(3)
+    expect(db.verno).toBe(SCHEMA_VERSION)
     expect(await db.transactions.count()).toBe(5)
     expect(await db.goals.count()).toBe(1)
     expect((await db.recurring.get('sal'))).not.toHaveProperty('nextDueDate')
@@ -90,7 +90,7 @@ describe('restoring an old backup', () => {
     const r = parseBackup(JSON.stringify({ app: 'ledgerline', schemaVersion: 1, exportedAt: '2026-11-30T00:00:00.000Z', data: { ...rest, opportunities, goals } }))
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.backup.schemaVersion).toBe(3)
+    expect(r.backup.schemaVersion).toBe(SCHEMA_VERSION)
     expect(r.backup.data.transactions.find((t) => t.id === 't3')!.occurrence).toBe('2026-11-25')
     expect(r.backup.data.opportunities.map((o) => o.status)).toEqual(['earning', 'preparing', 'abandoned'])
   })
@@ -122,7 +122,7 @@ describe('v2 → v3 data migration (opportunity tracker)', () => {
 
     const db = new LedgerDB(name)
     await db.open()
-    expect(db.verno).toBe(3)
+    expect(db.verno).toBe(SCHEMA_VERSION)
     expect((await db.opportunities.get('a'))!.status).toBe('preparing')
     expect((await db.opportunities.get('b'))!.status).toBe('earning')
     expect(await db.transactions.count()).toBe(1)
@@ -138,5 +138,47 @@ describe('v2 → v3 data migration (opportunity tracker)', () => {
     expect(r.backup.data.opportunities.map((o) => o.status)).toEqual(['preparing', 'in-progress'])
     const bad = parseBackup(JSON.stringify({ app: 'ledgerline', schemaVersion: 3, exportedAt: 'x', data: { opportunities: [{ ...tracked, tasks: [{ id: 'k', text: '', done: false }] }] } }))
     expect(bad.ok).toBe(false)
+  })
+})
+
+describe('migration v3 → v4', () => {
+  const v3opp = (id: string, status: string, extra = {}) => ({ id, name: id, description: '', skills: [], startupCost: '', timeCommitment: '', earningModel: '', difficulty: 'Beginner', firstSteps: [], status, ...stamp, ...extra })
+
+  it('sets the start date from the creation date, keeps existing start dates, and is idempotent', () => {
+    const data = { opportunities: [v3opp('a', 'earning'), v3opp('b', 'not-started'), v3opp('c', 'paused', { startedOn: '2026-05-05' })] }
+    const m = migrateV3toV4(data)
+    expect(m.opportunities.map((o) => (o as { startedOn?: string }).startedOn)).toEqual(['2026-01-01', '2026-01-01', '2026-05-05'])
+    expect(migrateV3toV4(m)).toEqual(m)
+  })
+
+  it('upgrades a real v3 database without touching transactions', async () => {
+    const name = `upgrade-v3-${Math.random()}`
+    const old = new Dexie(name)
+    old.version(3).stores({
+      transactions: 'id, kind, date, categoryId, recurringId, opportunityId, [kind+date], [recurringId+occurrence]', recurring: 'id, kind',
+      categories: 'id, kind, name', budgets: 'id, &categoryId', goals: 'id', goalContributions: 'id, goalId, date', investments: 'id, type',
+      investmentFlows: 'id, investmentId, date', investmentValuations: 'id, investmentId, date', balanceItems: 'id, kind',
+      balanceValuations: 'id, itemId, date', opportunities: 'id, status', settings: 'key', backupLog: 'id, createdAt',
+    })
+    await old.table('opportunities').add(v3opp('a', 'in-progress', { tasks: [{ id: 'k', text: 'Do it', done: true }] }))
+    await old.table('transactions').add({ id: 't', kind: 'income', name: 'x', amountCents: 100, categoryId: '', date: '2026-11-01', opportunityId: 'a', ...stamp })
+    old.close()
+    const db = new LedgerDB(name)
+    await db.open()
+    expect(db.verno).toBe(4)
+    expect(await db.opportunities.get('a')).toMatchObject({ startedOn: '2026-01-01', status: 'in-progress', tasks: [{ id: 'k', done: true }] })
+    expect(await db.transactions.get('t')).toMatchObject({ amountCents: 100, opportunityId: 'a' })
+    db.close()
+    await Dexie.delete(name)
+  })
+
+  it('restores a v3 backup and validates the new fields of a v4 one', () => {
+    const r = parseBackup(JSON.stringify({ app: 'ledgerline', schemaVersion: 3, exportedAt: '2026-12-01T00:00:00.000Z', data: { opportunities: [v3opp('a', 'earning')] } }))
+    expect(r.ok && r.backup.data.opportunities[0]!.startedOn).toBe('2026-01-01')
+    const v4 = (o: object) => parseBackup(JSON.stringify({ app: 'ledgerline', schemaVersion: 4, exportedAt: '2026-12-01T00:00:00.000Z', data: { opportunities: [v3opp('a', 'earning', o)] } }))
+    expect(v4({ outstanding: [{ id: 'x', customer: 'Salon', amountCents: 50_000 }], prospects: [{ id: 'p', name: 'Salon', stage: 'won', updatedOn: '2026-11-01' }] }).ok).toBe(true)
+    expect(v4({ outstanding: [{ id: 'x', customer: 'Salon', amountCents: -5 }] }).ok).toBe(false)
+    expect(v4({ outstanding: [{ id: 'x', customer: 'Salon', amountCents: 10.5 }] }).ok).toBe(false)
+    expect(v4({ prospects: [{ id: 'p', name: 'Salon', stage: 'hot', updatedOn: '2026-11-01' }] }).ok).toBe(false)
   })
 })

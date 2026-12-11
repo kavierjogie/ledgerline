@@ -91,6 +91,23 @@ export async function saveOpportunity(draft: Draft<Opportunity>) {
   return o
 }
 
+/**
+ * Turns an outstanding payment into received income in one transaction: the income entry is
+ * created and the outstanding item removed together, so the money is never counted twice.
+ */
+export function receiveOutstanding(opportunityId: string, itemId: string, date: ISODate) {
+  return db.transaction('rw', db.opportunities, db.transactions, async () => {
+    const o = await db.opportunities.get(opportunityId)
+    const item = o?.outstanding?.find((x) => x.id === itemId)
+    if (!o || !item) return
+    await db.transactions.add(stamp({
+      kind: 'income', name: item.note || `Payment from ${item.customer}`, amountCents: item.amountCents, categoryId: '', date,
+      opportunityId, customer: item.customer,
+    }) as Transaction)
+    await db.opportunities.put({ ...o, outstanding: o.outstanding!.filter((x) => x.id !== itemId), updatedAt: nowISO() })
+  })
+}
+
 /** Linked income and costs stay (they are real money) but lose the link. */
 export function deleteOpportunity(id: string) {
   return db.transaction('rw', db.opportunities, db.transactions, async () => {

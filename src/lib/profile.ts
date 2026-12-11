@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { PROFILE_KEY, profileSchema, type IncomeProfile, type SkillLevel } from '@/db/schema'
+import { MILESTONE_REVIEWS_KEY, PROFILE_KEY, SAVED_OPPORTUNITIES_KEY, milestoneReviewsSchema, profileSchema, savedOpportunitiesSchema, type IncomeProfile, type MilestoneReviews, type SkillLevel } from '@/db/schema'
 import { useSettings } from '@/hooks/data'
 
 /**
@@ -53,4 +53,19 @@ export function parseProfile(v: unknown): IncomeProfile {
 export function useProfile(): IncomeProfile {
   const v = useSettings()?.[PROFILE_KEY]
   return useMemo(() => parseProfile(v), [v])
+}
+
+const NONE: string[] = []
+const NO_REVIEWS: MilestoneReviews = {}
+
+/** Catalogue keys saved for later in Discover. */
+export function useSavedOpportunities(): string[] {
+  const v = useSettings()?.[SAVED_OPPORTUNITIES_KEY]
+  return useMemo(() => { const r = savedOpportunitiesSchema.safeParse(v); return r.success ? r.data : NONE }, [v])
+}
+
+/** Reflections written when a milestone is completed, keyed by the milestone target in cents. */
+export function useMilestoneReviews(): MilestoneReviews {
+  const v = useSettings()?.[MILESTONE_REVIEWS_KEY]
+  return useMemo(() => { const r = milestoneReviewsSchema.safeParse(v); return r.success ? r.data : NO_REVIEWS }, [v])
 }
