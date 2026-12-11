@@ -1,24 +1,33 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { ArrowLeft, Bookmark, BookmarkCheck, Check, Copy, ExternalLink, Play, RotateCcw, X } from 'lucide-react'
+import { ArrowLeft, Bookmark, BookmarkCheck, Check, CircleDashed, Copy, ExternalLink, Play, RotateCcw, X } from 'lucide-react'
 import { Amount, MoneyInput } from '@/components/common'
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from '@/components/ui'
-import type { IncomeProfile, Opportunity, ProjectionAssumptions } from '@/db/schema'
-import { isLongTerm, learningPath, project, scenarios, whyBest, type Scored } from '@/lib/opportunities'
-import { EvidenceBadge, MarketEvidence } from '@/components/market-evidence'
+import type { IncomeProfile, Opportunity, ProjectionAssumptions, Transaction } from '@/db/schema'
+import { catalogItem, isLongTerm, learningPath, opportunityFinance, project, scenarios, whyBest, type Scored } from '@/lib/opportunities'
+import { DemandEvidence, EvidenceBadge, MarketEvidence } from '@/components/market-evidence'
+import { JourneySteps } from '@/components/journey'
 import type { DemandAssessment, Research } from '@/lib/research'
-import type { Playbook } from '@/lib/acquisition'
+import { validationCounts, type Playbook } from '@/lib/acquisition'
+import { validationSteps, type EvidenceItem, type EvidenceSummary } from '@/lib/evidence'
+import { journeyStage } from '@/lib/journey'
+import { OFFERS, pricingResearch } from '@/lib/offers'
+import { countryOf } from '@/lib/countries'
+import { today } from '@/lib/dates'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
 const REACH = { local: 'Customers near you', international: 'Sold online, anywhere', both: 'Local or online' } as const
 
 /** Full detail view for one opportunity in Discover, personalised with the user's profile and score. */
-export function OpportunityGuide({ scored, profile, country, research, assessment, tracked, saved, playbook, onBack, onStart, onToggleSave, onSaveAssumptions }: {
+export function OpportunityGuide({ scored, profile, country, research, assessment, summary, found, txs, tracked, saved, playbook, onBack, onStart, onToggleSave, onSaveAssumptions }: {
   scored: Scored
   country: string
   research?: Research
   assessment?: DemandAssessment
+  summary?: EvidenceSummary
+  found: EvidenceItem[]
+  txs: readonly Transaction[]
   profile: IncomeProfile
   tracked?: Opportunity
   saved: boolean
@@ -32,6 +41,11 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
   const showcase = profile.projects.filter((p) => c.showcase.keywords.some((k) => `${p.name} ${p.description}`.toLowerCase().includes(k)))
   const first = c.stages[0]!.tasks[0]!
   const path = learningPath(c, profile)
+  const offer = OFFERS[c.key]
+  const fin = tracked ? opportunityFinance(tracked, txs, today()) : undefined
+  const stage = journeyStage({ tracked: !!tracked, evidence: found.length, prospects: tracked?.prospects, revenueCents: fin?.revenue, repeatCustomers: fin?.repeatCustomers })
+  const findTasks = c.stages.find((s) => /find/i.test(s.title))?.tasks ?? []
+  const place = countryOf(country)
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -45,9 +59,10 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
 
       <Card>
         <CardHeader title={<span className="text-xl">{c.name}</span>}
-          description={<span className="flex flex-wrap items-center gap-1.5">{c.category} · {c.difficulty} · {c.incomeModel}<Badge>{isLongTerm(c) ? 'Longer term' : 'Short term'}</Badge><Badge>{REACH[c.reach]}</Badge><EvidenceBadge item={c} assessment={assessment} /></span>}
+          description={<span className="flex flex-wrap items-center gap-1.5">{c.category} · {c.difficulty} · {c.incomeModel}<Badge>{isLongTerm(c) ? 'Longer term' : 'Short term'}</Badge><Badge>{REACH[c.reach]}</Badge><EvidenceBadge summary={summary} /></span>}
           action={<Badge tone={scored.score >= 70 ? 'positive' : scored.score >= 55 ? 'warning' : 'neutral'} className="num text-sm" title="Suitability score">{scored.score}/100</Badge>} />
         <CardBody className="grid gap-4 text-sm">
+          <JourneySteps stage={stage} />
           <dl className="grid grid-cols-2 gap-3 rounded-md bg-surface-2/60 px-3 py-2 sm:grid-cols-4">
             <Def label="Start-up cost">{c.startupCostCents ? formatMoney(c.startupCostCents) : 'R0'}</Def>
             <Def label="First income in about">{c.weeksToFirstIncome} weeks</Def>
@@ -64,8 +79,15 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
           <ol className="grid gap-4 text-sm md:grid-cols-2">
             <Section n={1} title="What it is">{c.summary}</Section>
             <Section n={2} title="What problem it solves">{c.problem}</Section>
-            <Section n={3} title="Who the potential customers are">{c.customer}</Section>
-            <Section n={4} title="Why it suits you">
+            <Section n={3} title="Who might pay, and why">{c.customer} {c.whyViable}</Section>
+            <Section n={4} title="What they would receive">
+              {offer ? <>{offer.deliverable}<span className="mt-1 block"><span className="font-medium">Starter package: </span>{offer.starterPackage}</span></> : c.summary}
+            </Section>
+            <Section n={5} title="Where to find these customers">
+              <ul className="list-disc space-y-0.5 pl-5">{findTasks.slice(0, 3).map((t) => <li key={t}>{t}</li>)}</ul>
+              <span className="mt-1 block text-muted">{c.reach === 'local' ? `Mainly customers near you in ${place.name}.` : c.reach === 'international' ? 'Mainly remote customers online. International rates may not match local prices.' : `Local customers in ${place.name} first; remote clients online are a separate market with different prices and competition.`}</span>
+            </Section>
+            <Section n={6} title="Why it suits you: your skills">
               {whyBest(scored)}
               <span className="mt-2 flex flex-wrap gap-1">
                 {scored.matched.map((m) => <Badge key={m.name} tone="positive"><Check className="size-3" />{m.name} · {m.level}</Badge>)}
@@ -82,10 +104,12 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
         </CardBody>
       </Card>
 
+      <DemandEvidence item={c} country={country} summary={summary} found={found} />
       <MarketEvidence item={c} country={country} research={research} assessment={assessment} />
+      <ValidateDemand c={c} found={found} tracked={tracked} revenueCents={fin?.revenue ?? 0} starter={offer?.starterPackage} playbook={playbook} />
 
       <Card>
-        <CardHeader title={<><Num n={5} />What you need to get started</>} />
+        <CardHeader title={<><Num n={7} />What you need to get started</>} />
         <CardBody className="grid gap-4 text-sm md:grid-cols-2">
           <div><p className="text-xs font-medium text-muted">Money</p><p className="mt-1">{c.costsNote}</p></div>
           <div>
@@ -103,21 +127,36 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
       </Card>
 
       <Card>
-        <CardHeader title={<><Num n={6} />How to find your first customer</>} description={`Playbook for ${playbook.label.toLowerCase()}. These are research suggestions, not verified leads: Ledgerline never invents customers or contact details.`} />
+        <CardHeader title={<><Num n={8} />Your first-customer strategy</>} description={`Playbook for ${playbook.label.toLowerCase()}. These are research suggestions, not verified leads: Ledgerline never invents customers or contact details.`} />
         <CardBody className="grid gap-5">
+          {offer ? <p className="rounded-md bg-surface-2/60 px-3 py-2 text-sm"><span className="font-medium">What to offer first: </span>{offer.starterPackage} <span className="text-muted">Nothing here guarantees a reply or a sale.</span></p> : null}
           <FirstCustomerSteps playbook={playbook} />
           <Templates playbook={playbook} firstMessage={c.outreach.message} firstContext={c.outreach.context} />
         </CardBody>
       </Card>
 
       <Card>
-        <CardHeader title={<><Num n={7} />How you make money</>} description={`${c.incomeModel}. ${c.pricing}.`} />
-        <CardBody className="pt-0 text-sm text-muted">Adjust the assumptions below. They are illustrative, not guaranteed earnings or verified market rates.</CardBody>
+        <CardHeader title={<><Num n={9} />How you make money</>} description={`${c.incomeModel}. ${c.pricing}.`} />
+        <CardBody className="grid gap-2 pt-0 text-sm">
+          <p className="text-muted">Adjust the assumptions below. They are illustrative, not guaranteed earnings or verified market rates. Aim for your first R500 before planning for more.</p>
+          <p className="font-medium">How to research a realistic price</p>
+          <ol className="list-decimal space-y-0.5 pl-5">{pricingResearch(c, place.name, country === 'ZA').map((t) => <li key={t}>{t}</li>)}</ol>
+        </CardBody>
       </Card>
       <Projection key={tracked?.id ?? c.key} scored={scored} initial={tracked?.assumptions ?? c.defaults} canSave={!!tracked} onSave={onSaveAssumptions} />
 
       <Card>
-        <CardHeader title={<><Num n={8} />Challenges to expect</>} />
+        <CardHeader title={<><Num n={10} />Growth potential</>} description="Once you have a customer: how a once-off job becomes repeat business." />
+        <CardBody className="grid gap-3 text-sm md:grid-cols-2">
+          <div><p className="text-xs font-medium text-muted">Recurring version</p><p className="mt-1">{offer?.recurring ?? 'Ask each customer what they would want done every month.'}</p></div>
+          <div><p className="text-xs font-medium text-muted">Related services for existing customers</p><ul className="mt-1 list-disc pl-5">{(offer?.extras ?? []).map((t) => <li key={t}>{t}</li>)}</ul></div>
+          <div className="md:col-span-2"><p className="text-xs font-medium text-muted">Related opportunities in Ledgerline</p><p className="mt-1">{c.complements.map((k) => catalogItem(k)?.name).filter(Boolean).join(' · ')}</p>
+            <p className="mt-1 text-muted">Ask every happy customer for a referral, and reuse your templates so each job takes less time.</p></div>
+        </CardBody>
+      </Card>
+
+      <Card>
+        <CardHeader title={<><Num n={11} />Challenges to expect</>} />
         <CardBody className="text-sm">
           <ul className="list-disc space-y-1 pl-5">{c.challenges.map((t) => <li key={t}>{t}</li>)}</ul>
           <p className="mt-3 text-muted">{c.validate}</p>
@@ -125,7 +164,7 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
       </Card>
 
       <Card>
-        <CardHeader title={<><Num n={9} />Your first practical action</>} description={tracked ? 'It is the first task in your checklist under My opportunities.' : 'Add the opportunity to get the full plan below as a checklist with deadlines.'} />
+        <CardHeader title={<><Num n={12} />Your first practical action</>} description={tracked ? 'It is the first task in your checklist under My opportunities.' : 'Add the opportunity to get the full plan below as a checklist with deadlines.'} />
         <CardBody className="grid gap-4 text-sm">
           <p className="font-medium">{first}</p>
           <details>
@@ -161,6 +200,46 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
         </CardBody>
       </Card>
     </div>
+  )
+}
+
+/** Validate the demand: what has actually been shown, and how to find out the rest yourself. */
+function ValidateDemand({ c, found, tracked, revenueCents, starter, playbook }: { c: Scored['item']; found: EvidenceItem[]; tracked?: Opportunity; revenueCents: number; starter?: string; playbook: Playbook }) {
+  const steps = validationSteps(found, tracked?.prospects, revenueCents)
+  const v = validationCounts(tracked?.prospects)
+  const todo = [
+    `Identify about 10 potential customers (${playbook.label.toLowerCase()}) you could realistically contact. This is a target, not proof of demand: don’t assume a business needs this just because of its industry; look for a visible sign of the problem.`,
+    'Check freelance marketplaces for real client requests, and record any you find above with the link.',
+    'Compare 2–3 providers already offering this: what they include, their advertised prices and who they serve.',
+    `Prepare one simple offer${starter ? `: ${starter}` : ''} and ask potential customers for honest feedback on it.`,
+    'Contact them and record every response in the validation tracker. Count only real buying signals: a request for a quotation, or a payment.',
+  ]
+  return (
+    <Card>
+      <CardHeader title="Validate the demand" description="Check that real customers need this before you build a business around it. Similar services existing does not validate it." />
+      <CardBody className="grid gap-4 text-sm">
+        <ol className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4" aria-label="What has been shown so far">
+          {steps.map((s, i) => (
+            <li key={s.key} className={cn('rounded-md border px-3 py-2', s.reached ? 'border-positive/50' : 'border-border')}>
+              <p className="flex items-center gap-1.5 font-medium">{s.reached ? <Check className="size-4 text-positive" aria-label="Shown" /> : <CircleDashed className="size-4 text-muted" aria-label="Not shown yet" />}{i + 1}. {s.label}</p>
+              <p className="mt-0.5 text-xs text-muted">{s.basis}</p>
+            </li>
+          ))}
+        </ol>
+        <p className={cn('rounded-md px-3 py-2', steps[3]!.reached ? 'bg-positive/10' : 'bg-surface-2/60')}>
+          {steps[3]!.reached ? 'Validated by a real sale. Now aim for a repeat customer.' : steps[2]!.reached ? 'Some willingness to pay is shown, but not yet a confirmed sale. This is not fully validated.' : 'Not validated yet. That’s normal at this stage: the steps below are how you find out.'}
+        </p>
+        <div>
+          <p className="font-medium">How to validate it yourself</p>
+          <ol className="mt-1 list-decimal space-y-1 pl-5">{todo.map((t) => <li key={t}>{t}</li>)}</ol>
+          <p className="mt-2 text-muted">{c.validate}</p>
+        </div>
+        <p className="text-xs text-muted">
+          {tracked ? `Your validation tracker: ${v.leads} leads · ${v.contacted} contacted · ${v.responded} responded · ${v.interested} interested · ${v.quoteRequested} asked for a quote · ${v.paying} paying. Update it in My opportunities → Validate & first customers.`
+            : 'Add this opportunity to My opportunities to track who you contact, their responses and buying interest.'}
+        </p>
+      </CardBody>
+    </Card>
   )
 }
 

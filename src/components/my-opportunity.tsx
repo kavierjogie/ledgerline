@@ -9,7 +9,10 @@ import { receiveOutstanding, saveOpportunity } from '@/db/repo'
 import { newId } from '@/db/db'
 import { OPPORTUNITY_STATUSES, PROSPECT_STAGES, type Opportunity, type OpportunityStatus, type OpportunityTask, type Prospect, type ProspectStage, type Transaction } from '@/db/schema'
 import { STATUS_LABEL, catalogItem, categoryOf, isActive, opportunityFinance, opportunityNextStep, playbookOf, progress } from '@/lib/opportunities'
-import { PROSPECT_STAGE_LABEL, acquisitionStep, pipeline } from '@/lib/acquisition'
+import { PROSPECT_STAGE_LABEL, acquisitionStep, pipeline, validationCounts } from '@/lib/acquisition'
+import { JourneySteps } from './journey'
+import { journeyStage } from '@/lib/journey'
+import { useFoundEvidence } from '@/lib/profile'
 import { formatDate, isValidISODate, today } from '@/lib/dates'
 import { formatMoney, type Cents } from '@/lib/money'
 import { cn } from '@/lib/utils'
@@ -40,6 +43,8 @@ export function ActiveOpportunityCard({ o, txs, entries, defaultOpen, onEdit, on
   const next = opportunityNextStep(o, txs, t)
   const linked = txs.filter((x) => x.opportunityId === o.id)
   const startupEst = o.estimatedCostCents ?? c?.startupCostCents
+  const evidence = useFoundEvidence().get(o.catalogKey ?? '')?.length ?? 0
+  const stage = journeyStage({ tracked: true, evidence, prospects: o.prospects, revenueCents: f.revenue, repeatCustomers: f.repeatCustomers })
 
   return (
     <Card className={cn(!isActive(o.status) && 'opacity-85')}>
@@ -59,6 +64,7 @@ export function ActiveOpportunityCard({ o, txs, entries, defaultOpen, onEdit, on
         } />
       <CardBody className="grid gap-4 text-sm">
         {o.description ? <p className="text-muted">{o.description}</p> : null}
+        {isActive(o.status) ? <JourneySteps stage={stage} compact /> : null}
 
         {isActive(o.status) ? (
           <p className="flex items-start gap-2 rounded-md border border-accent/40 bg-accent-soft/40 px-3 py-2">
@@ -108,7 +114,7 @@ export function ActiveOpportunityCard({ o, txs, entries, defaultOpen, onEdit, on
           <Tabs defaultValue="tasks" className="border-t border-border pt-1">
             <TabsList>
               <TabsTrigger value="tasks">Tasks</TabsTrigger>
-              <TabsTrigger value="customers">First customers ({pipeline(o.prospects).open} open)</TabsTrigger>
+              <TabsTrigger value="customers">Validate & first customers ({pipeline(o.prospects).open} open)</TabsTrigger>
               <TabsTrigger value="money">Payments ({linked.length + (o.outstanding?.length ?? 0)})</TabsTrigger>
               <TabsTrigger value="notes">Notes</TabsTrigger>
             </TabsList>
@@ -189,11 +195,18 @@ function Customers({ o }: { o: Opportunity }) {
   const setProspects = (next: Prospect[]) => save(o, { prospects: next })
   const update = (id: string, patch: Partial<Prospect>) => setProspects(prospects.map((p) => (p.id === id ? { ...p, ...patch, updatedOn: today() } : p)))
   const step = acquisitionStep(prospects)
+  const v = validationCounts(prospects)
   return (
     <div className="grid gap-5 text-sm">
       <div>
-        <p className="font-medium">Your leads</p>
-        <p className="text-xs text-muted">People and businesses you have found yourself. Ledgerline doesn’t suggest or verify leads: record only real ones, and only their public business details.</p>
+        <p className="font-medium">Validation tracker</p>
+        <p className="text-xs text-muted">Potential customers you have found yourself, who you contacted and how they responded. Ledgerline doesn’t suggest or verify leads: record only real ones, and only their public business details. Aim for about 10 to start: a target, not proof of demand.</p>
+        <dl className="mt-2 grid grid-cols-3 gap-2 rounded-md bg-surface-2/60 px-3 py-2 text-center sm:grid-cols-6">
+          {([['Leads', v.leads], ['Contacted', v.contacted], ['Responded', v.responded], ['Interested', v.interested], ['Asked for a quote', v.quoteRequested], ['Paying', v.paying]] as const).map(([l, n]) => (
+            <div key={l}><dt className="text-xs text-muted">{l}</dt><dd className="font-semibold num">{n}</dd></div>
+          ))}
+        </dl>
+        <p className="mt-1 text-xs text-muted">Interest is not a sale: only a request for a quotation shows willingness to pay, and only a payment confirms it.</p>
         <form className="mt-2 flex gap-2" onSubmit={(e) => { e.preventDefault(); const n = name.trim(); if (n) { void setProspects([...prospects, { id: newId(), name: n, stage: 'identified', updatedOn: today() }]); setName('') } }}>
           <Input aria-label="Lead name" placeholder="Name of a business or person you found yourself" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} />
           <Button type="submit" variant="outline" disabled={!name.trim()}><Plus />Add lead</Button>
@@ -210,6 +223,14 @@ function Customers({ o }: { o: Opportunity }) {
                   </NativeSelect>
                   <Button size="icon-sm" variant="ghost" className="size-7" aria-label={`Remove lead ${p.name}`} onClick={() => void setProspects(prospects.filter((x) => x.id !== p.id))}><Trash2 /></Button>
                 </div>
+                <div className="grid gap-2 sm:grid-cols-[1fr_10rem]">
+                  <Input aria-label={`Contact details or source for ${p.name}`} placeholder="Contact or source: their published email, directory listing, referral" maxLength={200} defaultValue={p.source ?? ''} key={`s-${p.source ?? ''}`}
+                    onBlur={(e) => { const x = e.target.value.trim(); if (x !== (p.source ?? '')) void update(p.id, { source: x || undefined }) }} />
+                  <Input type="date" aria-label={`Date contacted ${p.name}`} title="Date contacted" value={p.contactedOn ?? ''}
+                    onChange={(e) => void update(p.id, { contactedOn: e.target.value && isValidISODate(e.target.value) ? e.target.value : undefined, ...(e.target.value && ['identified', 'researched'].includes(p.stage) ? { stage: 'contacted' as const } : {}) })} />
+                </div>
+                <Input aria-label={`Response from ${p.name}`} placeholder="Response received, in your words (or leave empty if none yet)" maxLength={500} defaultValue={p.response ?? ''} key={`r-${p.response ?? ''}`}
+                  onBlur={(e) => { const x = e.target.value.trim(); if (x !== (p.response ?? '')) void update(p.id, { response: x || undefined }) }} />
                 <Textarea rows={2} maxLength={2000} aria-label={`Research notes for ${p.name}`} placeholder="Research notes: their problem, how you could help, who decides, what was said" defaultValue={p.notes ?? ''}
                   onBlur={(e) => { const v = e.target.value.trim(); if (v !== (p.notes ?? '')) void update(p.id, { notes: v || undefined }) }} />
               </li>

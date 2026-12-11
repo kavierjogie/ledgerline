@@ -2,7 +2,9 @@ import { useMemo } from 'react'
 import { MILESTONE_REVIEWS_KEY, PROFILE_KEY, SAVED_OPPORTUNITIES_KEY, milestoneReviewsSchema, profileSchema, savedOpportunitiesSchema, type IncomeProfile, type MilestoneReviews, type SkillLevel } from '@/db/schema'
 import { useSettings } from '@/hooks/data'
 import { setSetting } from '@/db/repo'
-import { DEFAULT_COUNTRY } from './countries'
+import { DEFAULT_COUNTRY, countryOf } from './countries'
+import { evidenceKey, parseEvidence, summariseEvidence, type EvidenceItem, type EvidenceSummary } from './evidence'
+import { today } from './dates'
 import { assessDemand, fetchResearch, researchKey, researchSchema, type DemandAssessment, type Reach, type Research } from './research'
 
 /**
@@ -106,15 +108,38 @@ export function useResearch(country: string): Map<string, Research> {
   }, [settings, country])
 }
 
-/** Demand assessments for the catalogue items that have stored research. */
+/** Evidence the user recorded, by catalogue key. Invalid stored values are ignored. */
+export function useFoundEvidence(): Map<string, EvidenceItem[]> {
+  const settings = useSettings()
+  return useMemo(() => {
+    const out = new Map<string, EvidenceItem[]>()
+    const prefix = evidenceKey('')
+    for (const [k, v] of Object.entries(settings ?? {})) if (k.startsWith(prefix)) out.set(k.slice(prefix.length), parseEvidence(v))
+    return out
+  }, [settings])
+}
+
+/** Job-advert assessments plus the classified summary of all evidence, per catalogue item. */
 export function useEvidence(country: string, items: readonly { key: string; reach: Reach }[]) {
   const research = useResearch(country)
+  const found = useFoundEvidence()
   return useMemo(() => {
-    const out = new Map<string, DemandAssessment>()
-    for (const i of items) { const r = research.get(i.key); if (r) out.set(i.key, assessDemand(r, i.reach)) }
-    return { research, assessments: out }
-  }, [research, items])
+    const assessments = new Map<string, DemandAssessment>()
+    const summaries = new Map<string, EvidenceSummary>()
+    const t = today(), countryName = countryOf(country).name
+    for (const i of items) {
+      const r = research.get(i.key)
+      const a = r ? assessDemand(r, i.reach) : undefined
+      if (a) assessments.set(i.key, a)
+      const mine = found.get(i.key)
+      if (a || mine?.length) summaries.set(i.key, summariseEvidence({ reach: i.reach, research: a, items: mine, today: t, countryName }))
+    }
+    return { research, assessments, found, summaries }
+  }, [research, found, items, country])
 }
+
+/** Adds, replaces or removes the user's own evidence for one opportunity. */
+export const saveFoundEvidence = (catalogKey: string, items: EvidenceItem[]) => setSetting(evidenceKey(catalogKey), items)
 
 /** Fetches live evidence for one catalogue item and stores it locally. Throws ResearchUnavailable. */
 export async function runResearch(item: { key: string; research: readonly string[] }, country: string) {

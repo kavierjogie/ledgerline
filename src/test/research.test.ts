@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { research, type ResearchResponse } from '../../api/research'
 import { assessDemand, fetchResearch, researchSchema, researchUrl, ResearchUnavailable, type Research } from '@/lib/research'
 import { countryOf, openTo } from '@/lib/countries'
-import { DEFAULT_PROFILE, DEMO_PROFILE, OPPORTUNITY_CATALOG, catalogItem, learningPath, recommend, sameSkill, scoreOpportunity, skillMatch, type FinancialContext } from '@/lib/opportunities'
+import { DEFAULT_PROFILE, DEMO_PROFILE, OPPORTUNITY_CATALOG, catalogItem, learningPath, picks, recommend, sameSkill, scoreOpportunity, skillMatch, type FinancialContext } from '@/lib/opportunities'
+import { summariseEvidence } from '@/lib/evidence'
 import { parseProfile } from '@/lib/profile'
 import { firsts } from '@/lib/milestones'
 import type { IncomeProfile, Opportunity } from '@/db/schema'
@@ -156,10 +157,13 @@ describe('recommendations use evidence and the skills people actually have', () 
   })
 
   it('ranks admin and spreadsheet work first for someone with Excel and admin skills', () => {
-    const top = recommend(admin, NO_MONEY).map((s) => s.item.key)
-    expect(top.slice(0, 2).sort()).toEqual(['spreadsheet-systems', 'virtual-assistant'])
-    expect(top.slice(0, 4)).toContain('data-cleanup-reporting')
+    const ranked = recommend(admin, NO_MONEY)
+    const top = ranked.map((s) => s.item.key)
+    // Acceptance: Excel + administration + communication gets admin and data services, not developer work.
+    expect(ranked.slice(0, 5).every((s) => s.item.category === 'Admin and data services')).toBe(true)
+    for (const k of ['spreadsheet-systems', 'virtual-assistant']) expect(top.slice(0, 7)).toContain(k)
     expect(top.indexOf('micro-saas')).toBeGreaterThan(10)
+    expect(picks(ranked)[0]!.scored.item.category).toBe('Admin and data services')
   })
 
   it('shows the learning path from what you know to what you need', () => {
@@ -171,15 +175,17 @@ describe('recommendations use evidence and the skills people actually have', () 
     expect(s.adjustments.some((a) => a.label.startsWith('Builds on what you know (Excel)'))).toBe(true)
   })
 
-  it('uses live evidence for demand and discounts unverified estimates', () => {
+  it('counts job adverts only as limited (indirect) evidence, still above an unverified estimate', () => {
     const item = catalogItem('spreadsheet-systems')!
     const unverified = scoreOpportunity(item, admin, NO_MONEY)
     const demand = (s: typeof unverified) => s.factors.find((f) => f.key === 'demand')!
-    expect(demand(unverified).reason).toMatch(/not yet checked/)
+    expect(demand(unverified).reason).toMatch(/no evidence behind it/)
     const strong = assessDemand({ country: 'ZA', retrievedAt: NOW.toISOString(), results: [{ source: 'adzuna', scope: 'local', query: 'excel', status: 'ok', count: 300, windowDays: 30, searchUrl: 'https://www.adzuna.co.za/search?q=excel', samples: [] }] }, 'both', NOW)
-    const verified = scoreOpportunity(item, admin, NO_MONEY, undefined, strong)
-    expect(demand(verified).value).toBe(1)
-    expect(demand(verified).reason).toMatch(/live job adverts/)
+    const summary = summariseEvidence({ reach: 'both', research: strong, today: NOW.toISOString().slice(0, 10), countryName: 'South Africa' })
+    expect(summary.confidence).toBe('limited') // 300 job adverts are employment demand, not clients for a service
+    const verified = scoreOpportunity(item, admin, NO_MONEY, undefined, summary)
+    expect(demand(verified).value).toBe(0.4)
+    expect(demand(verified).reason).toMatch(/Limited evidence/)
     expect(verified.score).toBeGreaterThan(unverified.score)
   })
 

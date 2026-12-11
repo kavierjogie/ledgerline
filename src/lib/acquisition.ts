@@ -222,7 +222,7 @@ Support: questions answered within [48] hours by email.`,
 }
 
 export const PROSPECT_STAGE_LABEL: Record<ProspectStage, string> = {
-  identified: 'Identified', researched: 'Researched', contacted: 'Contacted', interested: 'Interested', proposal: 'Proposal sent', won: 'Paying customer', lost: 'Not now',
+  identified: 'Identified', researched: 'Researched', contacted: 'Contacted', interested: 'Interested', proposal: 'Asked for a quote', won: 'Paying customer', lost: 'Not now',
 }
 
 /**
@@ -237,4 +237,20 @@ export function acquisitionStep(prospects: readonly Prospect[] = []): number {
 export function pipeline(prospects: readonly Prospect[] = []) {
   const count = (s: ProspectStage) => prospects.filter((p) => p.stage === s).length
   return { total: prospects.length, open: prospects.filter((p) => p.stage !== 'won' && p.stage !== 'lost').length, won: count('won'), lost: count('lost') }
+}
+
+/**
+ * The validation tracker's totals, from the user's own leads. Interest, quotation requests and
+ * paying customers are counted separately: interest is not a sale.
+ */
+export function validationCounts(prospects: readonly Prospect[] = []) {
+  const at = (...s: ProspectStage[]) => prospects.filter((p) => s.includes(p.stage)).length
+  return {
+    leads: prospects.length,
+    contacted: prospects.filter((p) => p.contactedOn || ['contacted', 'interested', 'proposal', 'won'].includes(p.stage)).length,
+    responded: prospects.filter((p) => p.response?.trim() || ['interested', 'proposal', 'won'].includes(p.stage)).length,
+    interested: at('interested', 'proposal', 'won'),
+    quoteRequested: at('proposal', 'won'),
+    paying: at('won'),
+  }
 }

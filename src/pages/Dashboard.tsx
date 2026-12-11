@@ -37,8 +37,8 @@ export default function Dashboard() {
   const shares = useMemo(() => incomeBreakdown(rules, txs, t), [rules, txs, t])
   const largest = useMemo(() => byMonthlyDesc(activeRules(rules, 'expense')).slice(0, 5), [rules])
   const saved = useSavedOpportunities()
-  const { assessments } = useEvidence(profileCountry(profile), OPPORTUNITY_CATALOG)
-  const ranked = useMemo(() => recommend(profile, financialContext(rules, everyday), { opportunities: opps, transactions: txs }, OPPORTUNITY_CATALOG, (k) => assessments.get(k)), [profile, rules, everyday, opps, txs, assessments])
+  const { summaries } = useEvidence(profileCountry(profile), OPPORTUNITY_CATALOG)
+  const ranked = useMemo(() => recommend(profile, financialContext(rules, everyday), { opportunities: opps, transactions: txs }, OPPORTUNITY_CATALOG, (k) => summaries.get(k)), [profile, rules, everyday, opps, txs, summaries])
   const insights = useMemo(() => {
     const recurringIdea = profile.skills.length ? ranked.find((r) => !r.tracked && r.item.ratings.recurring >= 4)?.item.name : undefined
     return generateInsights({ rules, transactions: txs, opportunities: opps, everydaySpending: everyday, today: t, recurringIdea })

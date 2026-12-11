@@ -19,6 +19,8 @@ import {
 import { PLAYBOOKS } from '@/lib/acquisition'
 import { firsts, milestoneProgress } from '@/lib/milestones'
 import { ResearchUnavailable, type DemandAssessment } from '@/lib/research'
+import type { EvidenceSummary } from '@/lib/evidence'
+import { OFFERS } from '@/lib/offers'
 import { countryOf } from '@/lib/countries'
 import { formatDate, today } from '@/lib/dates'
 import { formatMoney, type Cents } from '@/lib/money'
@@ -41,10 +43,10 @@ export default function Opportunities({ view = 'discover' }: { view?: 'discover'
   const profile = useProfile()
   const saved = useSavedOpportunities()
   const country = profileCountry(profile)
-  const { research, assessments } = useEvidence(country, OPPORTUNITY_CATALOG)
+  const { research, assessments, summaries, found } = useEvidence(country, OPPORTUNITY_CATALOG)
   const t = today()
   const ctx = useMemo(() => financialContext(rules, everyday), [rules, everyday])
-  const ranked = useMemo(() => recommend(profile, ctx, { opportunities: opps, transactions: txs }, OPPORTUNITY_CATALOG, (k) => assessments.get(k)), [profile, ctx, opps, txs, assessments])
+  const ranked = useMemo(() => recommend(profile, ctx, { opportunities: opps, transactions: txs }, OPPORTUNITY_CATALOG, (k) => summaries.get(k)), [profile, ctx, opps, txs, summaries])
   const pickList = useMemo(() => picks(ranked), [ranked])
   const [tab, setTab] = useState('recommended')
   const [detailKey, setDetailKey] = useState<string | null>(null)
@@ -68,6 +70,7 @@ export default function Opportunities({ view = 'discover' }: { view?: 'discover'
     const tracked = trackedFor(detail.item.key)
     return (
       <OpportunityGuide scored={detail} profile={profile} country={country} research={research.get(detail.item.key)} assessment={assessments.get(detail.item.key)}
+        summary={summaries.get(detail.item.key)} found={found.get(detail.item.key) ?? []} txs={txs}
         tracked={tracked} saved={saved.includes(detail.item.key)} playbook={PLAYBOOKS[detail.item.playbook]}
         onBack={() => setDetailKey(null)} onStart={(a) => void start(detail, a)} onToggleSave={() => void toggleSave(detail.item.key)}
         onSaveAssumptions={(assumptions) => { if (tracked) void saveOpportunity({ ...tracked, assumptions, estimatedMonthlyCents: project(assumptions).revenue }) }} />
@@ -76,7 +79,7 @@ export default function Opportunities({ view = 'discover' }: { view?: 'discover'
 
   const footer = (
     <p className="mt-8 text-xs text-muted">
-      Ledgerline researches first, then analyses, then recommends. Demand comes from live job adverts when you have checked them, and is marked as an unverified estimate when you haven’t.
+      Ledgerline researches first, then analyses, then recommends, then helps you validate and act. Demand evidence is classified: job adverts show employment demand only; freelance requests and businesses buying the service are direct evidence. Without evidence, demand is a labelled estimate that counts for less.
       Rankings are deterministic calculations from your profile, your recurring cash flow (kept on this device) and your own results. They are not financial advice, and no earnings are guaranteed.
       Before taking paid work, check your employment contract for limits on outside work. Money used for recommendations: {ctx.explanation}
     </p>
@@ -105,7 +108,7 @@ export default function Opportunities({ view = 'discover' }: { view?: 'discover'
           <TabsTrigger value="profile">Your skills profile</TabsTrigger>
         </TabsList>
         <TabsContent value="recommended">
-          <Discover ranked={ranked} pickList={noSkills ? [] : pickList} saved={saved} assessments={assessments} country={country}
+          <Discover ranked={ranked} pickList={noSkills ? [] : pickList} saved={saved} assessments={assessments} summaries={summaries} country={country}
             onOpen={open} onStart={(s) => void start(s)} onToggleSave={(k) => void toggleSave(k)} />
         </TabsContent>
         <TabsContent value="profile"><IncomeProfileEditor profile={profile} /></TabsContent>
@@ -226,8 +229,8 @@ function Overview({ ranked, pickList, opps, txs, saved, onOpen, onStart, onMine 
 
 // ── Discover ────────────────────────────────────────────────────────────────────────────────
 
-function Discover({ ranked, pickList, saved, assessments, country, onOpen, onStart, onToggleSave }: {
-  ranked: Scored[]; pickList: Pick[]; saved: string[]; assessments: Map<string, DemandAssessment>; country: string
+function Discover({ ranked, pickList, saved, assessments, summaries, country, onOpen, onStart, onToggleSave }: {
+  ranked: Scored[]; pickList: Pick[]; saved: string[]; assessments: Map<string, DemandAssessment>; summaries: Map<string, EvidenceSummary>; country: string
   onOpen: (k: string) => void; onStart: (s: Scored) => void; onToggleSave: (k: string) => void
 }) {
   const [f, setF] = useState<DiscoverFilters>(NO_FILTERS)
@@ -267,7 +270,7 @@ function Discover({ ranked, pickList, saved, assessments, country, onOpen, onSta
                 <p className="mt-1 flex-1 text-muted">{p.why}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => onOpen(p.scored.item.key)}><BookOpen />Details</Button>
-                  <EvidenceBadge item={p.scored.item} assessment={assessments.get(p.scored.item.key)} />
+                  <EvidenceBadge summary={summaries.get(p.scored.item.key)} />
                 </div>
               </CardBody>
             </Card>
@@ -291,7 +294,7 @@ function Discover({ ranked, pickList, saved, assessments, country, onOpen, onSta
 
       <section aria-label="All opportunities">
         <div className="flex flex-wrap items-end justify-between gap-3">
-          <p className="max-w-2xl text-sm text-muted">Ranked by how realistically you could start: your skills, what you’d need to learn, start-up cost, time to first income, your hours and market demand. Check live evidence to replace demand estimates with real data for {countryOf(country).name} and remote work.</p>
+          <p className="max-w-2xl text-sm text-muted">Ranked by how realistically you could get a first paying customer: your skills, how easily you can reach buyers, demand evidence, start-up cost, time to first income and your hours. Earning potential counts least. Check live job adverts for {countryOf(country).name} and remote work, and record freelance or small-business evidence in each opportunity.</p>
           <div className="flex flex-wrap gap-2">
             {toCheck.length ? <Button variant="outline" disabled={checking} onClick={() => void checkTop()}><Search />{checking ? 'Checking…' : `Check evidence for top ${toCheck.length}`}</Button> : null}
             <Button variant="outline" onClick={() => setCustom(true)}><Plus />Add your own idea</Button>
@@ -310,7 +313,7 @@ function Discover({ ranked, pickList, saved, assessments, country, onOpen, onSta
 
         {shown.length ? (
           <div className="mt-3 grid gap-4 lg:grid-cols-2">
-            {shown.map((r) => <OpportunityCard key={r.item.key} r={r} saved={saved.includes(r.item.key)} assessment={assessments.get(r.item.key)} comparing={compare.includes(r.item.key)} compareFull={compare.length >= 3}
+            {shown.map((r) => <OpportunityCard key={r.item.key} r={r} saved={saved.includes(r.item.key)} summary={summaries.get(r.item.key)} comparing={compare.includes(r.item.key)} compareFull={compare.length >= 3}
               onCompare={toggleCompare} onOpen={onOpen} onStart={onStart} onToggleSave={onToggleSave} />)}
           </div>
         ) : <EmptyState className="mt-3" icon={SearchX} title="No opportunities match" action={<Button variant="outline" onClick={() => setF(NO_FILTERS)}>Clear filters</Button>}>Try a different search, a wider start-up cost or time commitment.</EmptyState>}
@@ -325,7 +328,7 @@ function Discover({ ranked, pickList, saved, assessments, country, onOpen, onSta
           </span>
         </div>
       ) : null}
-      <CompareDialog open={comparing} onOpenChange={setComparing} items={compare.flatMap((k) => ranked.filter((r) => r.item.key === k))} assessments={assessments} />
+      <CompareDialog open={comparing} onOpenChange={setComparing} items={compare.flatMap((k) => ranked.filter((r) => r.item.key === k))} summaries={summaries} />
       <OpportunityForm open={custom} onOpenChange={setCustom} />
     </div>
   )
@@ -333,17 +336,18 @@ function Discover({ ranked, pickList, saved, assessments, country, onOpen, onSta
 
 const REACH_LABEL = { local: 'Near you', international: 'Online, anywhere', both: 'Local or online' } as const
 
-function OpportunityCard({ r, saved, assessment, comparing, compareFull, onCompare, onOpen, onStart, onToggleSave }: {
-  r: Scored; saved: boolean; assessment?: DemandAssessment; comparing: boolean; compareFull: boolean
+function OpportunityCard({ r, saved, summary, comparing, compareFull, onCompare, onOpen, onStart, onToggleSave }: {
+  r: Scored; saved: boolean; summary?: EvidenceSummary; comparing: boolean; compareFull: boolean
   onCompare: (k: string) => void; onOpen: (k: string) => void; onStart: (s: Scored) => void; onToggleSave: (k: string) => void
 }) {
   const c = r.item
   return (
     <Card className="flex flex-col">
-      <CardHeader title={c.name} description={<span className="flex flex-wrap items-center gap-1.5">{c.category}<Badge>{isLongTerm(c) ? 'Longer term' : 'Short term'}</Badge><Badge>{REACH_LABEL[c.reach]}</Badge><EvidenceBadge item={c} assessment={assessment} /></span>}
+      <CardHeader title={c.name} description={<span className="flex flex-wrap items-center gap-1.5">{c.category}<Badge>{isLongTerm(c) ? 'Longer term' : 'Short term'}</Badge><Badge>{REACH_LABEL[c.reach]}</Badge><EvidenceBadge summary={summary} /></span>}
         action={<Badge tone={scoreTone(r.score)} className="num" title="Suitability score">{r.score}/100</Badge>} />
       <CardBody className="flex flex-1 flex-col text-sm">
         <p>{c.summary}</p>
+        {OFFERS[c.key] ? <p className="mt-2 text-muted"><span className="font-medium text-foreground">Customer receives: </span>{OFFERS[c.key]!.deliverable}</p> : null}
         <div className="mt-3 grid gap-0.5">
           <Row label="Start-up cost (estimate)">{c.startupCostCents ? formatMoney(c.startupCostCents) : 'R0'}</Row>
           <Row label="First income in about">{c.weeksToFirstIncome} weeks</Row>
@@ -371,10 +375,11 @@ function OpportunityCard({ r, saved, assessment, comparing, compareFull, onCompa
   )
 }
 
-function CompareDialog({ open, onOpenChange, items, assessments }: { open: boolean; onOpenChange: (o: boolean) => void; items: Scored[]; assessments: Map<string, DemandAssessment> }) {
+function CompareDialog({ open, onOpenChange, items, summaries }: { open: boolean; onOpenChange: (o: boolean) => void; items: Scored[]; summaries: Map<string, EvidenceSummary> }) {
   const rows: [string, (s: Scored) => ReactNode][] = [
     ['Suitability score', (s) => <span className="num">{s.score}/100</span>],
-    ['Market demand', (s) => <EvidenceBadge item={s.item} assessment={assessments.get(s.item.key)} />],
+    ['Demand evidence', (s) => <EvidenceBadge summary={summaries.get(s.item.key)} />],
+    ['Reaching a first customer', (s) => OFFERS[s.item.key]?.accessNote ?? '—'],
     ['Skills you have', (s) => s.matched.map((m) => m.name).join(', ') || 'None yet'],
     ['Skills to learn', (s) => s.missing.join(', ') || 'None'],
     ['Start-up cost (estimate)', (s) => (s.item.startupCostCents ? formatMoney(s.item.startupCostCents) : 'R0')],
@@ -384,6 +389,7 @@ function CompareDialog({ open, onOpenChange, items, assessments }: { open: boole
     ['Where customers are', (s) => REACH_LABEL[s.item.reach]],
     ['Earning model (estimate)', (s) => `${s.item.incomeModel}: ${s.item.pricing.replace(' (illustrative)', '')}`],
     ['Repeat income', (s) => ['Very unlikely', 'Unlikely', 'Possible', 'Likely', 'Very likely'][s.item.ratings.recurring - 1]],
+    ['Recurring version', (s) => OFFERS[s.item.key]?.recurring ?? '—'],
   ]
   return (
     <Dialog open={open} onOpenChange={onOpenChange} size="lg" title="Compare opportunities" description="Estimates are illustrative; market demand is from live evidence where you have checked it.">

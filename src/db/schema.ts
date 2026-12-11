@@ -148,6 +148,12 @@ export const prospectSchema = z.object({
   stage: z.enum(PROSPECT_STAGES),
   notes: text(2000).optional(),
   updatedOn: isoDate,
+  // Validation tracker fields. Optional, so earlier leads stay valid.
+  /** Where you found them or how to reach them: their published contact, a directory, a referral. */
+  source: text(200).optional(),
+  contactedOn: isoDate.optional(),
+  /** What they said, in your words. */
+  response: text(500).optional(),
 })
 
 /** Inputs to the revenue/expense/profit calculator. All per month except startup. */

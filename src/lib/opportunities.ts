@@ -11,7 +11,8 @@ import { formatMoney, type Cents } from './money'
 import { CATEGORIES, INCOME_MODELS, OPPORTUNITY_CATALOG, type CatalogItem, type Category, type IncomeModel, type PlaybookKey } from './opportunityCatalog'
 import { PLAYBOOKS, acquisitionStep } from './acquisition'
 import type { MilestoneProgress } from './milestones'
-import type { DemandAssessment } from './research'
+import { CONFIDENCE_INFO, type EvidenceSummary } from './evidence'
+import { OFFERS } from './offers'
 export { DEFAULT_PROFILE, DEMO_PROFILE, parseProfile } from './profile'
 
 export { CATEGORIES, INCOME_MODELS, OPPORTUNITY_CATALOG, type CatalogItem, type Category, type IncomeModel }
@@ -84,8 +85,12 @@ export interface Scored {
   tracked: boolean
 }
 
-/** Weights sum to 100. Feasibility (skills, cost, speed, time) carries 65; earning potential only 35. */
-export const WEIGHTS = { skills: 25, cost: 15, speed: 15, time: 10, ease: 5, demand: 10, competition: 5, income: 5, recurring: 5, scalability: 5 } as const
+/**
+ * Weights sum to 100, built around one question: can you realistically find and serve a FIRST
+ * paying customer? Skills, reaching customers, cost, speed, hours and evidence carry 80; earning
+ * potential only 5, so a theoretical R20 000 a month never beats a realistic first R500.
+ */
+export const WEIGHTS = { skills: 25, access: 15, cost: 10, speed: 10, time: 10, demand: 10, ease: 5, recurring: 5, competition: 5, income: 3, scalability: 2 } as const
 
 const rating = (r: number) => (r - 1) / 4
 const ratingWord = (r: number) => ['very low', 'low', 'moderate', 'high', 'very high'][r - 1]
@@ -103,13 +108,15 @@ export function costValue(cost: Cents, available: Cents) {
 
 export interface History { opportunities: readonly Opportunity[]; transactions: readonly Transaction[] }
 
-export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx: FinancialContext, history: History = { opportunities: [], transactions: [] }, evidence?: DemandAssessment): Scored {
+export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx: FinancialContext, history: History = { opportunities: [], transactions: [] }, evidence?: EvidenceSummary): Scored {
   const { fit, matched, missing } = skillMatch(item.skills, profile)
   const available = ctx.spareMonthlyCents !== null ? Math.max(0, Math.min(profile.startupBudgetCents, ctx.spareMonthlyCents)) : profile.startupBudgetCents
   const cost = costValue(item.startupCostCents, available)
   const time = item.minHoursPerWeek <= profile.hoursPerWeek ? 1 : profile.hoursPerWeek / item.minHoursPerWeek
   const ease = { Beginner: 1, Intermediate: 0.65, Advanced: 0.3 }[item.difficulty]
   const r = item.ratings
+  const offer = OFFERS[item.key]
+  const access = offer ? rating(offer.access) : 0.5
 
   const f = (key: keyof typeof WEIGHTS, label: string, value: number, reason: string): Factor =>
     ({ key, label, weight: WEIGHTS[key], value, points: WEIGHTS[key] * value, reason })
@@ -125,9 +132,12 @@ export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx:
       ? `Needs about ${item.minHoursPerWeek} h/week; you have ${profile.hoursPerWeek}.`
       : `Needs about ${item.minHoursPerWeek} h/week but you have ${profile.hoursPerWeek}, so progress will be slower.`),
     f('ease', 'Ease of getting started', ease, `${item.difficulty} difficulty.`),
-    evidence && !evidence.exploratory
-      ? f('demand', 'Market demand', evidence.value, `${cap(evidence.level!)} demand in live job adverts (${evidence.confidence} confidence, checked ${evidence.retrievedAt.slice(0, 10)}${evidence.stale ? ', out of date' : ''}).`)
-      : f('demand', 'Market demand', rating(r.demand) * 0.8, `${cap(ratingWord(r.demand)!)} demand is a catalogue estimate, not yet checked against live evidence${evidence ? ' (the last check found no usable source)' : ''}. Unverified estimates count for less.`),
+    f('access', 'Reaching a first customer', access, offer ? offer.accessNote : 'No first-customer route assessed for this opportunity.'),
+    evidence && evidence.value !== null
+      ? f('demand', 'Demand evidence', evidence.value, evidence.confidence
+        ? `${CONFIDENCE_INFO[evidence.confidence].label}: ${CONFIDENCE_INFO[evidence.confidence].meaning}`
+        : 'Live job adverts were checked and found nothing relevant, and you have recorded no other evidence.')
+      : f('demand', 'Demand evidence', rating(r.demand) * 0.4, `${cap(ratingWord(r.demand)!)} demand is a catalogue estimate with no evidence behind it yet, so it counts for less than any real evidence.`),
     f('competition', 'Competition', rating(r.competition), `${ratingWord(6 - r.competition)} competition.`),
     f('income', 'Income potential', rating(r.income), `${ratingWord(r.income)} income per hour of work once established.`),
     f('recurring', 'Recurring income', rating(r.recurring), `${ratingWord(r.recurring)} chance of income that repeats each month.`),
@@ -160,7 +170,7 @@ export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx:
   }
 }
 
-export function recommend(profile: IncomeProfile, ctx: FinancialContext, history?: History, catalog: readonly CatalogItem[] = OPPORTUNITY_CATALOG, evidence: (key: string) => DemandAssessment | undefined = () => undefined): Scored[] {
+export function recommend(profile: IncomeProfile, ctx: FinancialContext, history?: History, catalog: readonly CatalogItem[] = OPPORTUNITY_CATALOG, evidence: (key: string) => EvidenceSummary | undefined = () => undefined): Scored[] {
   return catalog.map((c) => scoreOpportunity(c, profile, ctx, history, evidence(c.key))).sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
 }
 
@@ -170,11 +180,11 @@ export interface Pick { kind: PickKind; title: string; scored: Scored; why: stri
 const factor = (s: Scored, key: keyof typeof WEIGHTS) => s.factors.find((f) => f.key === key)!.value
 
 /**
- * Practical to start now: existing skills, low cost, accessible (easy to start, customers not too
- * hard to find, quick to launch), fits your hours; 30% is your overall score.
+ * Most realistic first paying customer: skills you have, customers you can reach, evidence,
+ * low cost and ease; 30% is your overall score.
  */
 export const startNowValue = (s: Scored) =>
-  (0.3 * factor(s, 'skills') + 0.2 * factor(s, 'cost') + 0.15 * factor(s, 'ease') + 0.15 * factor(s, 'demand') + 0.1 * factor(s, 'time') + 0.1 * factor(s, 'speed')) * 0.7 + (s.score / 100) * 0.3
+  (0.3 * factor(s, 'skills') + 0.2 * factor(s, 'access') + 0.15 * factor(s, 'demand') + 0.15 * factor(s, 'cost') + 0.1 * factor(s, 'ease') + 0.05 * factor(s, 'time') + 0.05 * factor(s, 'speed')) * 0.7 + (s.score / 100) * 0.3
 
 /**
  * The three dashboard picks, always three different opportunities you aren't already pursuing.
@@ -195,9 +205,9 @@ export function picks(ranked: readonly Scored[]): Pick[] {
   const capable = pool.filter((p) => factor(p, 'skills') >= 0.5)
   const fastest = take(capable.length ? capable : pool, (a, b) => a.item.weeksToFirstIncome - b.item.weeksToFirstIncome)
   const longTerm = take(pool, (a, b) => longTermValue(b) - longTermValue(a))
-  const out: Pick[] = [{ kind: 'start-now', title: 'Best to start now', scored: start, why: whyStartNow(start) }]
+  const out: Pick[] = [{ kind: 'start-now', title: 'Most realistic first customer', scored: start, why: whyStartNow(start) }]
   if (fastest) {
-    const quicker = start.item.weeksToFirstIncome < fastest.item.weeksToFirstIncome ? ` Only “${start.item.name}” (best to start now) is quicker.` : ''
+    const quicker = start.item.weeksToFirstIncome < fastest.item.weeksToFirstIncome ? ` Only “${start.item.name}” (most realistic first customer) is quicker.` : ''
     out.push({ kind: 'fastest', title: 'Fastest route to first income', scored: fastest, why: whyFastest(fastest) + quicker })
   }
   if (longTerm) out.push({ kind: 'long-term', title: 'Best long-term potential', scored: longTerm, why: whyLongTerm(longTerm) })
@@ -211,7 +221,8 @@ function whyStartNow(s: Scored) {
     `You already have ${s.matched.length} of the ${req} core skills${s.missing.length ? ` (still to learn: ${s.missing.join(', ')})` : ''}.`,
     c.startupCostCents === 0 ? 'No money needed up front.' : `About ${formatMoney(c.startupCostCents)} to start.`,
     `${c.difficulty} difficulty, about ${c.minHoursPerWeek} hours a week.`,
-  ].join(' ')
+    OFFERS[c.key] ? OFFERS[c.key]!.accessNote : '',
+  ].filter(Boolean).join(' ')
 }
 function whyFastest(s: Scored) {
   const c = s.item

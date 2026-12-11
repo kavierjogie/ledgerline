@@ -258,6 +258,326 @@ Would you like to see what your numbers show?
     buildsOn: ['Excel', 'Administration', 'Bookkeeping'],
   },
   {
+    key: 'expense-tracking',
+    name: 'Monthly expense and income tracking for small businesses',
+    category: 'Admin and data services',
+    service: 'Admin support',
+    summary: 'Capture a small business’s slips, invoices and bank statement lines into one categorised Excel sheet every month, with a one-page summary of where the money went.',
+    problem: 'Owners keep slips in a box and only find out at year-end (or when the accountant asks) what they spent. Month-end is stressful and deductions get lost.',
+    customer: 'Owner-run businesses without a bookkeeper: trades, salons, small shops, home-based businesses and NPOs that hand a pile of paper to an accountant once a year.',
+    whyViable: 'It needs only Excel and careful admin, the problem recurs every month by nature, and accountants welcome clients who arrive organised. This is record-keeping, not tax or accounting advice.',
+    skills: ['Excel', 'Administration'],
+    otherSkills: ['Bank statement exports (CSV)', 'Attention to detail', 'Knowing when to refer to a registered accountant'],
+    activities: ['Ongoing support'],
+    modes: ['local', 'remote', 'freelance'],
+    difficulty: 'Beginner',
+    startupCostCents: 0,
+    costsNote: 'R0: Excel or Google Sheets and a phone scanner app.',
+    weeksToFirstIncome: 3,
+    minHoursPerWeek: 3,
+    ratings: { demand: 3, competition: 3, income: 2, recurring: 5, scalability: 2 },
+    tools: ['Excel tables and pivot tables', 'A phone scanner app for slips', 'A shared folder for monthly uploads'],
+    knowledgeGaps: ['Simple expense categories an accountant expects', 'The line between record-keeping and accounting or tax advice', 'Keeping financial records private'],
+    showcase: { keywords: ['budget', 'finance', 'excel', 'expense'], advice: 'Show a sample month for a fictional business: the slips, the categorised sheet and the one-page summary.' },
+    stages: [
+      { title: 'Prepare your service', tasks: [
+        'Build a sample tracking sheet for a fictional salon: categories, monthly totals and a one-page summary.',
+        'Write what is included (capture, categorise, summary) and what is not (tax returns, VAT, accounting advice).',
+        'Set a setup price and a monthly price, for example R600 setup and R500 a month.',
+      ] },
+      { title: 'Find potential customers', tasks: [
+        'List 15 owner-run businesses you already deal with or know through family and friends.',
+        'Ask two local accountants or bookkeepers whether small clients arrive disorganised, and whether they would refer them.',
+      ] },
+      { title: 'Approach customers', tasks: [
+        'Send the message below to 5 owners a week, or ask in person when you are there as a customer.',
+        'Offer to set up the sheet and capture one month as a fixed-price trial.',
+        'Follow up once after 4–5 days.',
+      ] },
+      { title: 'Deliver the service', tasks: [
+        'Agree in writing: what they send, by which date each month, and the price.',
+        'Capture and categorise the month, mark anything unclear for the owner to explain, and send the summary.',
+        'Store documents only in a folder the client controls, and never ask for banking passwords.',
+      ] },
+      { title: 'Grow the opportunity', tasks: [
+        'After the trial month, move the client onto the monthly price.',
+        'Ask for a referral, and ask their accountant whether other clients need the same.',
+        'Add invoice preparation for clients who also struggle to bill on time.',
+      ] },
+    ],
+    outreach: {
+      context: 'In person or WhatsApp to an owner you already know.',
+      message: `Hi [Name],
+
+I help small businesses keep their slips, invoices and bank statements in order every month: everything captured in one sheet, sorted into categories, with a one-page summary of where the money went. Your accountant gets it organised at month-end instead of a box at year-end.
+
+I could set it up and do one month for R[price] so you can see if it helps. Would that be useful for [Business name]?
+
+[Your name]
+[Phone]`,
+    },
+    resources: [
+      { label: 'SARS: small businesses', url: 'https://www.sars.gov.za/', note: 'What records businesses must keep. Leave tax advice to registered practitioners.' },
+      { label: 'POPIA (Information Regulator)', url: 'https://inforegulator.org.za/', note: 'Financial records contain personal information: keep them private.' },
+    ],
+    pricing: 'R600 setup, then R400–R800 a month (illustrative)',
+    defaults: { pricePerCustomerCents: R(500), customersPerMonth: 2, costPerCustomerCents: 0, fixedMonthlyCents: 0, hoursPerCustomer: 3, startupCostCents: 0 },
+    volumeLabel: 'Monthly clients',
+    volumes: [1, 2, 4],
+    validate: 'Validate with 10 owners: ask how they track spending today and what month-end costs them. If they are happy with a box of slips, try the accountants’ clients instead.',
+    complements: ['invoice-quotes', 'spreadsheet-systems', 'data-cleanup-reporting'],
+    incomeModel: 'Monthly retainer',
+    playbook: 'local-business',
+    challenges: [
+      'Clients send slips late: agree a monthly cut-off date.',
+      'It is easy to drift into tax or accounting advice: refer those questions to a registered practitioner.',
+      'Financial records are sensitive: handle them carefully.',
+    ],
+    research: ['bookkeeping clerk', 'accounts clerk'],
+    reach: 'local',
+    buildsOn: ['Excel', 'Administration'],
+  },
+  {
+    key: 'invoice-quotes',
+    name: 'Invoice and quotation preparation',
+    category: 'Admin and data services',
+    service: 'Admin support',
+    summary: 'Set up clear quotation and invoice templates for small service businesses, then send their invoices and follow up unpaid ones every week.',
+    problem: 'Trades and service businesses finish the job but invoice late, or quote slowly and lose the work. Unpaid invoices are forgotten because nobody follows them up.',
+    customer: 'Plumbers, electricians, caterers, event suppliers, cleaners and other owner-run service businesses that quote and invoice from a phone or by hand.',
+    whyViable: 'The value is easy to explain (get paid sooner, quote faster), it uses Excel and admin skills, and invoicing happens every week.',
+    skills: ['Administration', 'Excel'],
+    otherSkills: ['Communication', 'Free invoicing tools', 'Polite but firm payment follow-ups'],
+    activities: ['Ongoing support'],
+    modes: ['local', 'remote', 'freelance'],
+    difficulty: 'Beginner',
+    startupCostCents: 0,
+    costsNote: 'R0: Excel, Word or a free invoicing tool.',
+    weeksToFirstIncome: 3,
+    minHoursPerWeek: 3,
+    ratings: { demand: 3, competition: 3, income: 2, recurring: 4, scalability: 2 },
+    tools: ['Excel or Word templates', 'A free invoicing tool', 'Email and WhatsApp Business'],
+    knowledgeGaps: ['What a valid tax invoice must show', 'Simple payment terms', 'Following up payment without damaging the relationship'],
+    showcase: { keywords: ['invoice', 'quote', 'admin', 'excel'], advice: 'Show a clean quote and invoice for a fictional business, and a follow-up message sequence.' },
+    stages: [
+      { title: 'Prepare your service', tasks: [
+        'Create a sample quotation and invoice template for a fictional plumbing business.',
+        'Write a three-message payment follow-up sequence (due date, 7 days late, 14 days late).',
+        'Set prices: a template setup fee and a monthly invoicing fee.',
+      ] },
+      { title: 'Find potential customers', tasks: [
+        'List 15 service businesses you have used or that friends recommend.',
+        'Note which quote on WhatsApp, by hand, or slowly (ask people who have hired them).',
+      ] },
+      { title: 'Approach customers', tasks: [
+        'Send the message below to 5 businesses a week.',
+        'Offer to clear their current backlog of unsent invoices for a fixed price.',
+        'Follow up once after 4–5 days.',
+      ] },
+      { title: 'Deliver the service', tasks: [
+        'Agree what you send, from which email or number, and how they tell you a job is finished.',
+        'Send invoices within a day of each job and follow up on the agreed schedule.',
+        'Send a weekly list: invoiced, paid, overdue.',
+      ] },
+      { title: 'Grow the opportunity', tasks: [
+        'Move backlog clients onto the monthly service.',
+        'Ask for a referral from a supplier or another trade they work with.',
+        'Add expense tracking for clients who want the full picture.',
+      ] },
+    ],
+    outreach: {
+      context: 'WhatsApp or email to a business you have used or been referred to.',
+      message: `Hi [Name],
+
+I help busy service businesses get paid sooner: clear quotes sent the same day, invoices sent as soon as a job is done, and polite follow-ups when payment is late.
+
+If there's a backlog of invoices to send, I could clear it for R[price] and set you up with templates you can keep. Would that help [Business name]?
+
+[Your name]
+[Phone]`,
+    },
+    resources: [
+      { label: 'SARS: VAT and tax invoices', url: 'https://www.sars.gov.za/', note: 'What a tax invoice must contain, for VAT-registered clients.' },
+      { label: 'POPIA (Information Regulator)', url: 'https://inforegulator.org.za/', note: 'Client contact details are personal information.' },
+    ],
+    pricing: 'R500 setup, then R400–R900 a month (illustrative)',
+    defaults: { pricePerCustomerCents: R(600), customersPerMonth: 2, costPerCustomerCents: 0, fixedMonthlyCents: 0, hoursPerCustomer: 3, startupCostCents: 0 },
+    volumeLabel: 'Monthly clients',
+    volumes: [1, 2, 4],
+    validate: 'Validate by asking 10 service businesses how long after a job they invoice, and how much is unpaid right now. If nobody has a backlog, pick a different customer type.',
+    complements: ['expense-tracking', 'customer-comms', 'spreadsheet-systems'],
+    incomeModel: 'Monthly retainer',
+    playbook: 'local-business',
+    challenges: [
+      'Owners forget to tell you a job is done: agree a simple way to let you know.',
+      'Payment follow-ups need tact: agree the tone with the owner first.',
+      'You will see their customers’ details: keep them private.',
+    ],
+    research: ['invoicing', 'debtors clerk'],
+    reach: 'local',
+    buildsOn: ['Excel', 'Communication'],
+  },
+  {
+    key: 'data-capture-docs',
+    name: 'Data capturing and document management',
+    category: 'Admin and data services',
+    service: 'Admin support',
+    summary: 'Capture paper or scattered records (client cards, forms, files) into a clean spreadsheet, and organise documents into a folder system with consistent names.',
+    problem: 'Practices, NPOs and small offices keep records on paper or in messy folders. Finding a document takes too long and information is typed twice.',
+    customer: 'Small medical and therapy practices, NPOs, schools, body corporates and small offices with a backlog of paper or disorganised shared drives.',
+    whyViable: 'The work is concrete and countable, so it is easy to price per batch, and freelance platforms carry real data-entry requests to compare with.',
+    skills: ['Administration'],
+    otherSkills: ['Excel', 'Fast, accurate typing', 'Discretion with confidential records'],
+    activities: ['Long projects'],
+    modes: ['local', 'remote', 'freelance'],
+    difficulty: 'Beginner',
+    startupCostCents: 0,
+    costsNote: 'R0: Excel and the client’s own shared drive.',
+    weeksToFirstIncome: 3,
+    minHoursPerWeek: 4,
+    ratings: { demand: 3, competition: 2, income: 2, recurring: 3, scalability: 2 },
+    tools: ['Excel with data validation', 'Google Drive or OneDrive folder structures', 'A phone scanner app'],
+    knowledgeGaps: ['Naming and folder conventions', 'Checking accuracy on a sample', 'Confidentiality agreements'],
+    showcase: { keywords: ['data', 'admin', 'records'], advice: 'Show a before-and-after folder structure and a captured sample sheet (with made-up records).' },
+    stages: [
+      { title: 'Prepare your service', tasks: [
+        'Make a sample: 30 fictional client cards captured into a validated sheet, and a tidy folder structure.',
+        'Decide a price per batch (for example per 100 records) and your accuracy check.',
+        'Prepare a one-page confidentiality agreement you are willing to sign.',
+      ] },
+      { title: 'Find potential customers', tasks: [
+        'List 15 practices, NPOs or small offices near you that still use paper forms or files.',
+        'Read 10 current data-entry requests on one freelance platform to see real scopes and budgets.',
+      ] },
+      { title: 'Approach customers', tasks: [
+        'Send the message below to 5 organisations a week.',
+        'Offer to capture a small first batch at a fixed price so they can check the accuracy.',
+        'Apply to 2 well-matched platform requests a week.',
+      ] },
+      { title: 'Deliver the service', tasks: [
+        'Agree the batch, the fields, the deadline and where the originals stay.',
+        'Capture, then check a random sample of entries against the originals before handover.',
+        'Hand over with a short note of the folder and naming rules.',
+      ] },
+      { title: 'Grow the opportunity', tasks: [
+        'Offer monthly capture of new records.',
+        'Ask for a referral to a similar practice or organisation.',
+        'Add data clean-up and simple reports for clients who want to use the data.',
+      ] },
+    ],
+    outreach: {
+      context: 'Email or a short visit to the office manager.',
+      message: `Hi [Name],
+
+I help small offices and practices get paper records and messy folders under control: client cards captured into one searchable sheet, and documents filed so anyone can find them.
+
+I work carefully and confidentially, and I could capture a first batch of [number] records for R[price] so you can check the quality. Would that help at [Organisation]?
+
+[Your name]
+[Phone]`,
+    },
+    resources: [
+      { label: 'Upwork data-entry requests', url: 'https://www.upwork.com/', note: 'Read real requests to see scopes and posted budgets (advertised, not confirmed).' },
+      { label: 'POPIA (Information Regulator)', url: 'https://inforegulator.org.za/', note: 'Records are personal information: confidentiality is part of the service.' },
+    ],
+    pricing: 'R300–R600 per 100 records, or per project (illustrative)',
+    defaults: { pricePerCustomerCents: R(1200), customersPerMonth: 1, costPerCustomerCents: 0, fixedMonthlyCents: 0, hoursPerCustomer: 8, startupCostCents: 0 },
+    volumeLabel: 'Batches a month',
+    volumes: [1, 2, 3],
+    validate: 'Validate by asking 10 offices whether they have a backlog and what it costs them to find a file. Freelance requests show demand exists online, not near you.',
+    complements: ['data-cleanup-reporting', 'virtual-assistant', 'spreadsheet-systems'],
+    incomeModel: 'Once-off projects',
+    playbook: 'business-client',
+    challenges: [
+      'International platforms pay very little per record: local organisations usually pay better.',
+      'Accuracy matters more than speed: check before you hand over.',
+      'Confidential records need clear rules about where they are kept.',
+    ],
+    research: ['data capturer', 'data entry'],
+    reach: 'both',
+    buildsOn: ['Excel', 'Administration'],
+  },
+  {
+    key: 'customer-comms',
+    name: 'Customer email and communication management',
+    category: 'Admin and data services',
+    service: 'Admin support',
+    summary: 'Answer a small business’s customer emails and WhatsApp Business messages within agreed hours, using saved replies, and keep a weekly list of open enquiries.',
+    problem: 'Enquiries arrive while the owner is working, replies come days later, and customers go to whoever answers first.',
+    customer: 'Guesthouses, salons, tutors, caterers and online sellers who get regular enquiries but have nobody to answer them.',
+    whyViable: 'Good written communication and admin are enough, slow replies are easy to spot from the outside, and the work repeats every week.',
+    skills: ['Communication', 'Administration'],
+    otherSkills: ['WhatsApp Business saved replies', 'Email labels and filters', 'A friendly, professional writing style'],
+    activities: ['Ongoing support'],
+    modes: ['remote', 'local', 'freelance'],
+    difficulty: 'Beginner',
+    startupCostCents: 0,
+    costsNote: 'R0: your phone and laptop. The business keeps its own accounts.',
+    weeksToFirstIncome: 3,
+    minHoursPerWeek: 4,
+    ratings: { demand: 3, competition: 3, income: 2, recurring: 5, scalability: 2 },
+    tools: ['WhatsApp Business (saved replies, labels)', 'Gmail or Outlook labels and templates', 'A shared enquiry list in Excel or Sheets'],
+    knowledgeGaps: ['Writing in the business’s voice', 'When to hand a message back to the owner', 'Safe access to their accounts'],
+    showcase: { keywords: ['communication', 'customer', 'admin'], advice: 'Show a set of saved replies for a fictional guesthouse and a sample weekly enquiry list.' },
+    stages: [
+      { title: 'Prepare your service', tasks: [
+        'Write 10 saved replies for a fictional guesthouse: prices, availability, directions, bookings, complaints.',
+        'Decide the hours you can answer in around your job, and the response time you promise.',
+        'Set a monthly price for a set number of hours.',
+      ] },
+      { title: 'Find potential customers', tasks: [
+        'List 15 local businesses whose Google reviews mention slow replies or unanswered calls.',
+        'Note which ones advertise WhatsApp or email as the way to book.',
+      ] },
+      { title: 'Approach customers', tasks: [
+        'Send the message below to 5 businesses a week.',
+        'Offer a two-week trial at a small fixed fee.',
+        'Follow up once after 4–5 days.',
+      ] },
+      { title: 'Deliver the service', tasks: [
+        'Agree which messages you answer, which go to the owner, and how you access the accounts.',
+        'Answer within the agreed hours and log every open enquiry.',
+        'Send the owner a weekly summary: enquiries, bookings and anything waiting for them.',
+      ] },
+      { title: 'Grow the opportunity', tasks: [
+        'Move trial clients onto the monthly plan.',
+        'Ask for a testimonial and a referral.',
+        'Offer invoice follow-ups or review replies as add-ons.',
+      ] },
+    ],
+    outreach: {
+      context: 'Email or the WhatsApp Business number the business publishes.',
+      message: `Hi [Name],
+
+I noticed [Business name] has great reviews, and a few mention it can be hard to get a reply. I help small businesses answer customer emails and WhatsApp messages quickly and professionally, so enquiries turn into bookings instead of going elsewhere.
+
+I could manage your enquiries for a two-week trial at R[price]. Would you like to try it?
+
+[Your name]
+[Phone]`,
+    },
+    resources: [
+      { label: 'WhatsApp Business', url: 'https://business.whatsapp.com/', note: 'Saved replies, labels and greeting messages.' },
+      { label: 'POPIA (Information Regulator)', url: 'https://inforegulator.org.za/', note: 'Customer messages contain personal information.' },
+    ],
+    pricing: 'R1 000–R2 000 a month for set hours (illustrative)',
+    defaults: { pricePerCustomerCents: R(1500), customersPerMonth: 1, costPerCustomerCents: 0, fixedMonthlyCents: 0, hoursPerCustomer: 8, startupCostCents: 0 },
+    volumeLabel: 'Monthly clients',
+    volumes: [1, 2, 3],
+    validate: 'Validate by checking 20 local businesses’ reviews for slow-reply complaints and asking 5 owners how many enquiries they miss. Unhappy reviews show a problem, not a willingness to pay.',
+    complements: ['virtual-assistant', 'invoice-quotes', 'copywriting'],
+    incomeModel: 'Monthly retainer',
+    playbook: 'local-business',
+    challenges: [
+      'Owners worry about someone else speaking for them: start with saved replies they approve.',
+      'Messages arrive during your day job: be honest about response times.',
+      'Account access must stay under the owner’s control.',
+    ],
+    research: ['customer service', 'receptionist'],
+    reach: 'both',
+    buildsOn: ['Administration', 'Customer service'],
+  },
+  {
     key: 'social-media-graphics',
     name: 'Social media graphics and flyers for small businesses',
     category: 'Creative services',
