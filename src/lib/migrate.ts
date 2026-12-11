@@ -44,3 +44,12 @@ export function migrateV1toV2<T extends Record<string, unknown>>(data: T): T {
 
   return { ...data, recurring, transactions, opportunities }
 }
+
+/**
+ * Data version 2 → 3: the opportunity tracker gained more statuses. 'planning' is now 'preparing';
+ * every other v2 status exists unchanged. New tracker fields are optional, so nothing else changes.
+ */
+export function migrateV2toV3<T extends Record<string, unknown>>(data: T): T {
+  const opportunities = rows(data, 'opportunities').map((o) => (o.status === 'planning' ? { ...o, status: 'preparing' } : o))
+  return { ...data, opportunities }
+}

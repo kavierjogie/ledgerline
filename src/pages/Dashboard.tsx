@@ -4,10 +4,11 @@ import { Amount, PageHeader, Stat } from '@/components/common'
 import { Button, Card, CardBody, CardHeader, Segmented } from '@/components/ui'
 import { BarList, CashFlowChart } from '@/components/charts'
 import { OccurrenceList, useRuleDialog } from '@/components/recurring'
-import { useCategories, useEverydaySpending, useOpportunities, useRecurring, useSkills, useTransactions } from '@/hooks/data'
+import { useCategories, useEverydaySpending, useOpportunities, useRecurring, useTransactions } from '@/hooks/data'
+import { useProfile } from '@/lib/profile'
 import { activeRules, byMonthlyDesc, incomeBreakdown, monthProjection, nextIncome, occurrences, summarise } from '@/lib/cashflow'
 import { generateInsights, type Insight, type InsightTone } from '@/lib/insights'
-import { rankOpportunities } from '@/lib/opportunities'
+import { financialContext, recommend } from '@/lib/opportunities'
 import { addDaysISO, formatDate, periodContaining, shiftPeriod, today } from '@/lib/dates'
 import { formatMoney, formatPct } from '@/lib/money'
 import { monthlyEquivalent } from '@/lib/recurring'
@@ -20,7 +21,7 @@ export default function Dashboard() {
   const opps = useOpportunities()
   const cats = useCategories()
   const everyday = useEverydaySpending()
-  const skills = useSkills()
+  const profile = useProfile()
   const incomeDialog = useRuleDialog('income')
   const expenseDialog = useRuleDialog('expense')
   const [which, setWhich] = useState<'this' | 'next'>('this')
@@ -34,9 +35,9 @@ export default function Dashboard() {
   const shares = useMemo(() => incomeBreakdown(rules, txs, t), [rules, txs, t])
   const largest = useMemo(() => byMonthlyDesc(activeRules(rules, 'expense')).slice(0, 5), [rules])
   const insights = useMemo(() => {
-    const recurringIdea = rankOpportunities(skills).find((r) => r.item.recurring === 'High')?.item.name
+    const recurringIdea = recommend(profile, financialContext(rules, everyday), { opportunities: opps, transactions: txs }).find((r) => !r.tracked && r.item.ratings.recurring >= 4)?.item.name
     return generateInsights({ rules, transactions: txs, opportunities: opps, everydaySpending: everyday, today: t, recurringIdea })
-  }, [rules, txs, opps, everyday, t, skills])
+  }, [rules, txs, opps, everyday, t, profile])
 
   const empty = rules.length === 0
   return (

@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { SCHEMA_VERSION, type LedgerDB } from '@/db/db'
-import { migrateV1toV2 } from './migrate'
+import { migrateV1toV2, migrateV2toV3 } from './migrate'
 import { TABLE_NAMES, TABLE_SCHEMAS, type TableName, type Transaction } from '@/db/schema'
 
 export const BACKUP_APP = 'ledgerline'
@@ -42,6 +42,7 @@ export const backupRecordCount = (b: Pick<BackupFile, 'data'>) => TABLE_NAMES.fi
 export function migrateBackup(raw: { schemaVersion: number; data: Record<string, unknown> }) {
   let { schemaVersion: v, data } = raw
   if (v === 1) { data = migrateV1toV2(data); v = 2 }
+  if (v === 2) { data = migrateV2toV3(data); v = 3 }
   return { ...raw, data, schemaVersion: v }
 }
 

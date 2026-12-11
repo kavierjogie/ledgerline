@@ -5,14 +5,13 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { CategoryDot, MoneyInput, PageHeader, Row } from '@/components/common'
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input, NativeSelect, Segmented, Switch } from '@/components/ui'
 import { ConfirmDialog, Dialog } from '@/components/ui/dialog'
-import { useBackupLog, useCategories, useEverydaySpending, useRecordCount, useSettings, useSkills } from '@/hooks/data'
+import { useBackupLog, useCategories, useEverydaySpending, useRecordCount, useSettings } from '@/hooks/data'
 import { db, isDemoMode, newId, nowISO, resetDemoData, setDemoMode, SCHEMA_VERSION } from '@/db/db'
 import { deleteLegacyData, legacyCounts, removeCategory, saveCategory, setSetting } from '@/db/repo'
 import { CATEGORY_COLORS } from '@/db/defaults'
 import type { Category } from '@/db/schema'
 import { analyseRestore, applyRestore, backupRecordCount, clearAllData, createBackup, parseBackup, readAll, type BackupFile, type RestoreAnalysis, type RestoreStrategy } from '@/lib/backup'
 import { formatTimestamp } from '@/lib/dates'
-import { SKILLS, type Skill } from '@/lib/opportunities'
 import { formatMoney, type Cents } from '@/lib/money'
 import { getTheme, setTheme, type Theme } from '@/lib/store'
 import { downloadText } from '@/lib/utils'
@@ -33,11 +32,10 @@ export async function downloadBackup() {
 export default function Settings() {
   return (
     <>
-      <PageHeader title="Settings" description="Backups, your estimates and skills, categories and preferences." />
+      <PageHeader title="Settings" description="Backups, your estimates, categories and preferences." />
       <div className="grid gap-6">
         <BackupSection />
         <PlanningSection />
-        <SkillsSection />
         <CategoriesSection />
         <PreferencesSection />
         <PrivacySection />
@@ -279,24 +277,6 @@ function PlanningSection() {
         </Field>
         <Button disabled={value === null || value === current} onClick={async () => { await setSetting('everydaySpendingCents', value); toast.success('Estimate saved') }}>Save estimate</Button>
         {current !== null ? <Button variant="ghost" onClick={async () => { await db.settings.delete('everydaySpendingCents'); setValue(null); toast.success('Estimate cleared') }}>Clear</Button> : null}
-      </CardBody>
-    </Card>
-  )
-}
-
-function SkillsSection() {
-  const skills = useSkills()
-  const toggle = async (s: Skill) => setSetting('skills', skills.includes(s) ? skills.filter((x) => x !== s) : [...skills, s])
-  return (
-    <Card>
-      <CardHeader title="Your skills" description="Income opportunities are ranked partly by how many of their required skills you have." />
-      <CardBody className="flex flex-wrap gap-2">
-        {SKILLS.map((s) => (
-          <button key={s} type="button" role="checkbox" aria-checked={skills.includes(s)} onClick={() => void toggle(s)}
-            className={`cursor-pointer rounded-full border px-3 py-1 text-[13px] transition-colors ${skills.includes(s) ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong text-muted hover:text-foreground'}`}>
-            {s}
-          </button>
-        ))}
       </CardBody>
     </Card>
   )

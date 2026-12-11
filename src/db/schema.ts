@@ -114,7 +114,28 @@ export const balanceItemSchema = z.object({
 })
 export const balanceValuationSchema = z.object({ id, itemId: id, valueCents: cents, date: isoDate, ...stamps })
 
-export const OPPORTUNITY_STATUSES = ['researching', 'planning', 'in-progress', 'earning', 'abandoned'] as const
+/** v3 statuses. v2's 'planning' became 'preparing' (see migrateV2toV3). */
+export const OPPORTUNITY_STATUSES = ['not-started', 'researching', 'preparing', 'finding-customers', 'in-progress', 'earning', 'paused', 'completed', 'abandoned'] as const
+
+export const opportunityTaskSchema = z.object({
+  id,
+  text: text(300).min(1),
+  /** Index of the guide stage this task came from; undefined for the user's own tasks. */
+  stage: z.number().int().min(0).max(20).optional(),
+  done: z.boolean(),
+  dueDate: isoDate.optional(),
+})
+
+/** Inputs to the revenue/expense/profit calculator. All per month except startup. */
+export const projectionAssumptionsSchema = z.object({
+  pricePerCustomerCents: cents,
+  customersPerMonth: z.number().min(0).max(1000),
+  costPerCustomerCents: cents,
+  fixedMonthlyCents: cents,
+  hoursPerCustomer: z.number().min(0).max(1000),
+  startupCostCents: cents,
+})
+
 export const opportunitySchema = z.object({
   id,
   catalogKey: text(60).optional(),
@@ -129,7 +150,39 @@ export const opportunitySchema = z.object({
   status: z.enum(OPPORTUNITY_STATUSES),
   notes: text(5000).optional(),
   estimatedMonthlyCents: cents.optional(),
+  // v3 execution tracker. All optional so v2 records stay valid as they are.
+  tasks: z.array(opportunityTaskSchema).max(200).optional(),
+  deadline: isoDate.optional(),
+  estimatedCostCents: cents.optional(),
+  hoursInvested: z.number().min(0).max(100_000).optional(),
+  assumptions: projectionAssumptionsSchema.optional(),
   ...stamps,
+})
+
+// ── Income profile (stored in settings under PROFILE_KEY; settings values are validated on read) ──
+export const PROFILE_KEY = 'incomeProfile'
+export const SKILL_LEVELS = ['beginner', 'intermediate', 'advanced'] as const
+export const WORK_MODES = ['remote', 'freelance', 'local', 'online'] as const
+/** Activities an opportunity involves. The profile can mark some as ones to avoid. */
+export const ACTIVITIES = ['Cold outreach', 'Client meetings', 'Teaching', 'Ongoing support', 'Marketing and content', 'Long projects'] as const
+/** Kinds of service, so the profile can say which ones you're comfortable selling. */
+export const SERVICE_TYPES = ['Websites', 'Web applications', 'Automation', 'AI integrations', 'Data and reporting', 'Tutoring and mentoring', 'Digital products', 'Contract development'] as const
+
+export const profileSchema = z.object({
+  skills: z.array(z.object({
+    name: text(60).min(1),
+    level: z.enum(SKILL_LEVELS),
+    enjoy: z.boolean(),
+    improve: z.boolean(),
+  })).max(100),
+  experience: z.array(text(300).min(1)).max(50),
+  certifications: z.array(text(200).min(1)).max(50),
+  projects: z.array(z.object({ name: text(80).min(1), description: text(300) })).max(50),
+  services: z.array(z.enum(SERVICE_TYPES)),
+  avoid: z.array(z.enum(ACTIVITIES)),
+  hoursPerWeek: z.number().min(0).max(80),
+  workModes: z.array(z.enum(WORK_MODES)),
+  startupBudgetCents: cents,
 })
 
 export const settingSchema = z.object({ key: text(60), value: z.unknown() })
@@ -151,6 +204,13 @@ export type BalanceItem = z.infer<typeof balanceItemSchema>
 export type BalanceValuation = z.infer<typeof balanceValuationSchema>
 export type Opportunity = z.infer<typeof opportunitySchema>
 export type OpportunityStatus = Opportunity['status']
+export type OpportunityTask = z.infer<typeof opportunityTaskSchema>
+export type ProjectionAssumptions = z.infer<typeof projectionAssumptionsSchema>
+export type IncomeProfile = z.infer<typeof profileSchema>
+export type SkillLevel = (typeof SKILL_LEVELS)[number]
+export type WorkMode = (typeof WORK_MODES)[number]
+export type Activity = (typeof ACTIVITIES)[number]
+export type ServiceType = (typeof SERVICE_TYPES)[number]
 export type Setting = z.infer<typeof settingSchema>
 export type BackupLogEntry = z.infer<typeof backupLogSchema>
 

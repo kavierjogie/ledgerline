@@ -1,238 +1,263 @@
 /**
- * Income opportunities for one developer working alongside a full-time job. Prices and revenue
- * are rough South African market ranges (2026) to plan with, not promises. Revenue is money in
- * before costs and tax; profit is what's left after them.
+ * The income-opportunity engine: deterministic, offline, explainable. It scores each catalogue
+ * opportunity against the user's profile, their recurring cash flow (when entered) and their own
+ * opportunity history. Nothing here comes from live market research: catalogue figures are
+ * illustrative South African assumptions (2026) that the user must validate.
  */
+import { type IncomeProfile, type Opportunity, type OpportunityStatus, type OpportunityTask, type ProjectionAssumptions, type RecurringRule, type SkillLevel, type Transaction } from '@/db/schema'
+import { opportunityResults, summarise } from './cashflow'
+import { addDaysISO, type ISODate } from './dates'
+import { formatMoney, type Cents } from './money'
+import { OPPORTUNITY_CATALOG, type CatalogItem } from './opportunityCatalog'
+export { DEFAULT_PROFILE, parseProfile } from './profile'
 
-export const SKILLS = [
-  'Java', 'C#', 'JavaScript', 'TypeScript', 'React', 'Next.js', 'Python', 'SQL', 'Full-stack development',
-  'API integrations', 'Supabase', 'IndexedDB', 'AI application development', 'Business process automation',
-  'GitHub and deployment', 'Software prototyping', 'AI development tools',
-] as const
-export type Skill = (typeof SKILLS)[number]
-
-export type Level = 'Low' | 'Medium' | 'High'
-
-/** 1–5, higher is better for the user. Skill fit is calculated from the user's skills. */
-export interface Scores { investment: number; speed: number; profit: number; ease: number; sideFit: number; recurring: number }
-
-export interface CatalogItem {
-  key: string
-  name: string
-  description: string
-  problem: string
-  customer: string
-  skills: Skill[]
-  otherSkills: string[]
-  firstCustomer: string
-  startupCost: string
-  pricing: string
-  revenue: string
-  difficulty: 'Beginner' | 'Intermediate' | 'Advanced'
-  time: string
-  recurring: Level
-  firstStep: string
-  scores: Scores
-}
-
-export const CRITERIA: { key: keyof Scores | 'skillFit'; label: string; weight: number }[] = [
-  { key: 'skillFit', label: 'Uses skills you already have', weight: 2 },
-  { key: 'investment', label: 'Low initial investment', weight: 1 },
-  { key: 'speed', label: 'Quick to get started', weight: 1.5 },
-  { key: 'profit', label: 'Potential profitability', weight: 1.5 },
-  { key: 'ease', label: 'Low difficulty', weight: 1 },
-  { key: 'sideFit', label: 'Manageable alongside your job', weight: 1.5 },
-  { key: 'recurring', label: 'Recurring income potential', weight: 1.5 },
-]
-
-export const OPPORTUNITY_CATALOG: CatalogItem[] = [
-  {
-    key: 'small-business-websites',
-    name: 'Websites for small businesses',
-    description: 'Fast, mobile-friendly websites for local businesses that rely on a Facebook page or an outdated site.',
-    problem: "Customers can't find the business online, or find a site without prices, hours or a way to book or enquire.",
-    customer: 'Owner-run businesses: salons, contractors, practices, guesthouses, restaurants.',
-    skills: ['React', 'Next.js', 'TypeScript', 'GitHub and deployment'],
-    otherSkills: ['Basic design', 'Client communication'],
-    firstCustomer: 'Publish two sample sites for realistic local businesses, then offer a fixed price to five businesses you already use.',
-    startupCost: 'R0–R1 500: domain and a portfolio site; free hosting tiers cover most client sites',
-    pricing: 'R4 000–R12 000 per site (3–6 pages); hosting and domain passed on at cost',
-    revenue: 'One site a month ≈ R4 000–R12 000 revenue that month',
-    difficulty: 'Beginner', time: '15–30 hours per site', recurring: 'Medium',
-    firstStep: 'Build one sample site for a fictional local business and publish it this weekend.',
-    scores: { investment: 5, speed: 5, profit: 3, ease: 4, sideFit: 4, recurring: 3 },
-  },
-  {
-    key: 'site-maintenance',
-    name: 'Website care plans',
-    description: 'A monthly plan covering updates, backups, uptime checks and a few small content changes.',
-    problem: 'Sites break, go out of date or get hacked because nobody owns updates, backups and small changes.',
-    customer: 'Small businesses with an existing site, starting with your own website clients.',
-    skills: ['JavaScript', 'GitHub and deployment'],
-    otherSkills: ['Hosting and security basics', 'Reliability'],
-    firstCustomer: 'Offer the plan to every website client at handover, then to businesses whose sites show visible problems (expired certificate, broken pages).',
-    startupCost: 'R0–R300 a month: monitoring and backup tools (free tiers exist)',
-    pricing: 'R500–R1 500 per client per month, with a fixed number of small changes included',
-    revenue: 'Five clients at R800 ≈ R4 000 a month, recurring',
-    difficulty: 'Beginner', time: '1–3 hours per client per month', recurring: 'High',
-    firstStep: "Write a one-page plan: what's included, what costs extra, response times and the monthly price.",
-    scores: { investment: 5, speed: 4, profit: 3, ease: 5, sideFit: 5, recurring: 5 },
-  },
-  {
-    key: 'landing-pages',
-    name: 'Landing pages for launches and campaigns',
-    description: 'Single, fast pages built to turn ad or launch traffic into sign-ups, bookings or sales.',
-    problem: "Businesses pay for ads that point to a generic home page, so visitors don't act.",
-    customer: 'Coaches, event organisers, small online shops, and marketing freelancers who need a developer.',
-    skills: ['React', 'Next.js', 'TypeScript'],
-    otherSkills: ['Page structure and copy', 'Analytics basics'],
-    firstCustomer: "Partner with one marketing freelancer or small agency that needs a reliable developer for its clients' pages.",
-    startupCost: 'R0–R500',
-    pricing: 'R2 500–R6 000 per page; R500–R1 500 for changes during a campaign',
-    revenue: 'Two pages a month ≈ R5 000–R12 000 revenue',
-    difficulty: 'Beginner', time: '6–15 hours per page', recurring: 'Low',
-    firstStep: 'Build a reusable landing-page template with a form, analytics and fast load times.',
-    scores: { investment: 5, speed: 5, profit: 3, ease: 4, sideFit: 5, recurring: 2 },
-  },
-  {
-    key: 'automation-services',
-    name: 'Business process automation',
-    description: 'Automate repetitive admin: form-to-spreadsheet flows, invoices, reminders, weekly reports.',
-    problem: 'Staff spend hours a week re-typing forms, building invoices, chasing reminders and compiling reports.',
-    customer: 'Small teams (5–50 people): accountants, clinics, logistics firms, property managers.',
-    skills: ['Python', 'TypeScript', 'API integrations', 'Business process automation', 'SQL'],
-    otherSkills: ['Mapping a process', 'Explaining time saved'],
-    firstCustomer: 'Offer a free 30-minute process review to businesses in your network and quote one automation with measurable hours saved.',
-    startupCost: 'R0–R500 a month: automation-tool and hosting tiers',
-    pricing: 'R3 000–R15 000 per automation; optional R500–R2 000 a month to run and maintain it',
-    revenue: 'One automation a month plus three maintenance clients ≈ R6 000–R20 000 a month',
-    difficulty: 'Intermediate', time: '8–25 hours per automation', recurring: 'Medium',
-    firstStep: 'Automate one repetitive task of your own and record the hours it saves each month as your first case study.',
-    scores: { investment: 5, speed: 4, profit: 4, ease: 3, sideFit: 4, recurring: 3 },
-  },
-  {
-    key: 'internal-tools',
-    name: 'Internal business management tools',
-    description: 'Custom web apps for bookings, job cards, stock or client records, replacing spreadsheets and chat groups.',
-    problem: 'Businesses run on spreadsheets and WhatsApp groups that break down: lost job cards, double bookings, unclear stock.',
-    customer: 'Service businesses with repeatable workflows: workshops, cleaning companies, tutoring centres, small manufacturers.',
-    skills: ['React', 'TypeScript', 'Supabase', 'SQL', 'Full-stack development', 'Software prototyping'],
-    otherSkills: ['Gathering requirements'],
-    firstCustomer: 'Ask businesses you know which spreadsheet they hate most, and show a quick prototype of that workflow.',
-    startupCost: 'R0–R1 000: free hosting and database tiers, then passed on to the client',
-    pricing: 'R15 000–R60 000 per tool; R1 000–R3 000 a month for hosting, support and small changes',
-    revenue: 'One tool a quarter plus support ≈ R6 000–R23 000 a month on average',
-    difficulty: 'Intermediate', time: '40–120 hours per project', recurring: 'High',
-    firstStep: 'Prototype a simple job-card or booking tracker with React and Supabase to use as a demo.',
-    scores: { investment: 4, speed: 3, profit: 5, ease: 3, sideFit: 3, recurring: 4 },
-  },
-  {
-    key: 'ai-integration',
-    name: 'AI-powered tools for small businesses',
-    description: 'Practical AI features on a business’s own documents: field extraction, summaries, FAQ assistants, drafting.',
-    problem: "Businesses want to use AI but don't know how to apply it safely to their own documents and workflows.",
-    customer: 'Document-heavy professional services: accounting, law, recruitment, property.',
-    skills: ['AI application development', 'Python', 'TypeScript', 'API integrations', 'AI development tools'],
-    otherSkills: ['Privacy awareness (POPIA)', 'Explaining limitations honestly'],
-    firstCustomer: 'Build a demo on public sample documents (for example, pulling fields from invoices) and show it to three firms in one industry.',
-    startupCost: 'R200–R1 000: model API usage for prototypes',
-    pricing: 'R8 000–R30 000 per project, API usage passed through; optional R1 000–R3 000 a month support',
-    revenue: 'One project every two months ≈ R4 000–R15 000 a month on average',
-    difficulty: 'Intermediate', time: '20–60 hours per project', recurring: 'Medium',
-    firstStep: 'Pick one industry and build a working demo that solves one document task end to end.',
-    scores: { investment: 4, speed: 3, profit: 4, ease: 3, sideFit: 3, recurring: 3 },
-  },
-  {
-    key: 'freelance-dev',
-    name: 'Freelance programming and technical support',
-    description: 'Scoped contracts: bug fixes, integrations, features or support for teams that need extra capacity.',
-    problem: 'Teams need a developer for a defined job without hiring someone full time.',
-    customer: 'Agencies, startups and small software teams, locally or remotely.',
-    skills: ['JavaScript', 'TypeScript', 'React', 'C#', 'Java', 'Python', 'SQL', 'GitHub and deployment'],
-    otherSkills: ['Estimating work'],
-    firstCustomer: "Tell your network you're taking small contracts, and set up one focused freelance-platform profile with two portfolio projects.",
-    startupCost: 'R0: platforms deduct a fee from earnings (often 10–20%)',
-    pricing: 'R350–R650 an hour, or a fixed price per scoped job',
-    revenue: 'Eight hours a week at R450 ≈ R15 600 a month, before platform fees and tax',
-    difficulty: 'Intermediate', time: '5–15 hours a week', recurring: 'Medium',
-    firstStep: 'Write a one-paragraph offer for one niche (for example React and Supabase fixes) and send it to five people.',
-    scores: { investment: 5, speed: 4, profit: 4, ease: 3, sideFit: 3, recurring: 3 },
-  },
-  {
-    key: 'digital-products',
-    name: 'Reusable software templates',
-    description: 'Sell starter kits and templates: auth and database setups, dashboards, booking flows.',
-    problem: 'Developers and founders pay to skip days of setup work.',
-    customer: 'Developers, indie founders and small agencies.',
-    skills: ['Next.js', 'React', 'TypeScript', 'Supabase', 'GitHub and deployment'],
-    otherSkills: ['Documentation', 'Marketing'],
-    firstCustomer: 'Release a smaller free version publicly; the people who use it are the first buyers of the full version.',
-    startupCost: 'R0–R500: storefront platforms charge per sale',
-    pricing: 'R300–R1 500 per licence',
-    revenue: 'Very uncertain; many templates sell few copies. Ten sales at R600 ≈ R6 000 revenue in total',
-    difficulty: 'Intermediate', time: '30–80 hours to build, then updates', recurring: 'Low',
-    firstStep: "Extract a starter from something you've already built (for example Next.js + Supabase auth) and document it.",
-    scores: { investment: 5, speed: 3, profit: 2, ease: 3, sideFit: 5, recurring: 2 },
-  },
-  {
-    key: 'micro-saas',
-    name: 'Small SaaS product',
-    description: 'A focused subscription tool that solves one problem for one group of people.',
-    problem: 'A specific group has a recurring problem that existing tools solve badly or too expensively.',
-    customer: 'A narrow niche you understand, such as tutors, small landlords or salons.',
-    skills: ['Full-stack development', 'Next.js', 'Supabase', 'TypeScript', 'Software prototyping'],
-    otherSkills: ['Marketing', 'Customer support', 'Payments setup'],
-    firstCustomer: 'Talk to ten people in the niche before writing code, and pre-sell to at least one.',
-    startupCost: 'R500–R3 000: domain, hosting beyond free tiers, payment provider setup',
-    pricing: 'R99–R499 per customer per month',
-    revenue: 'Twenty customers at R199 ≈ R3 980 a month; usually takes many months to reach',
-    difficulty: 'Advanced', time: '10+ hours a week for several months', recurring: 'High',
-    firstStep: 'Interview five people in one niche about the problem before building anything.',
-    scores: { investment: 3, speed: 1, profit: 3, ease: 2, sideFit: 2, recurring: 5 },
-  },
-  {
-    key: 'technical-tutoring',
-    name: 'Programming tutoring',
-    description: 'One-on-one help for students and career changers learning to code.',
-    problem: 'Students get stuck on programming coursework and need someone to explain it.',
-    customer: 'University and college students, bootcamp learners.',
-    skills: ['Java', 'C#', 'Python', 'JavaScript', 'SQL'],
-    otherSkills: ['Teaching', 'Patience'],
-    firstCustomer: 'Advertise in university and bootcamp groups, with a reduced-rate first session.',
-    startupCost: 'R0',
-    pricing: 'R250–R450 an hour',
-    revenue: 'Four hours a week at R300 ≈ R5 200 a month',
-    difficulty: 'Beginner', time: '2–6 scheduled hours a week', recurring: 'Medium',
-    firstStep: 'List the modules you can teach confidently, and set an hourly rate and cancellation policy.',
-    scores: { investment: 5, speed: 5, profit: 2, ease: 5, sideFit: 4, recurring: 3 },
-  },
-]
-
+export { OPPORTUNITY_CATALOG, type CatalogItem }
 export const catalogItem = (key?: string) => OPPORTUNITY_CATALOG.find((c) => c.key === key)
 
-export interface Ranked {
+// ── Profile ─────────────────────────────────────────────────────────────────────────────────
+
+const LEVEL_WEIGHT: Record<SkillLevel, number> = { beginner: 0.5, intermediate: 0.8, advanced: 1 }
+const norm = (s: string) => s.trim().toLowerCase()
+
+export function skillMatch(required: readonly string[], profile: IncomeProfile) {
+  const have = new Map(profile.skills.map((s) => [norm(s.name), s]))
+  const matched = required.flatMap((r) => { const s = have.get(norm(r)); return s ? [{ name: r, level: s.level }] : [] })
+  const missing = required.filter((r) => !have.has(norm(r)))
+  const fit = required.length ? matched.reduce((t, m) => t + LEVEL_WEIGHT[m.level], 0) / required.length : 1
+  return { fit, matched, missing }
+}
+
+// ── Financial context (only from data the user has entered) ─────────────────────────────────
+
+export interface FinancialContext {
+  /** Expected monthly money left after recurring commitments (and everyday spending, if estimated). null = unknown. */
+  spareMonthlyCents: Cents | null
+  explanation: string
+}
+
+export function financialContext(rules: readonly RecurringRule[], everydaySpending: Cents | null): FinancialContext {
+  if (!rules.some((r) => r.active && r.kind === 'income')) {
+    return { spareMonthlyCents: null, explanation: 'No regular income entered, so your cash flow is not used. Only your stated start-up budget limits costs.' }
+  }
+  const s = summarise(rules, everydaySpending)
+  const spare = s.savingsCapacity ?? s.remaining
+  return {
+    spareMonthlyCents: spare,
+    explanation: s.savingsCapacity !== null
+      ? `${formatMoney(spare)} a month left after recurring commitments and your everyday-spending estimate.`
+      : `${formatMoney(spare)} a month left after recurring commitments (everyday spending not estimated, so the real figure is lower).`,
+  }
+}
+
+// ── Scoring ─────────────────────────────────────────────────────────────────────────────────
+
+export interface Factor { key: string; label: string; weight: number; value: number; points: number; reason: string }
+export interface Adjustment { label: string; points: number }
+export interface Scored {
   item: CatalogItem
-  /** 0–100 */
   score: number
-  skillFit: number
-  matched: Skill[]
-  missing: Skill[]
+  factors: Factor[]
+  adjustments: Adjustment[]
+  matched: { name: string; level: SkillLevel }[]
+  missing: string[]
+  /** Already in My projects and not abandoned. */
+  tracked: boolean
 }
 
-/** Skill fit 1–5: 1 + 4 × (share of the required skills you have). */
-export function skillFit(required: readonly Skill[], have: readonly Skill[]) {
-  const matched = required.filter((s) => have.includes(s))
-  return { fit: required.length ? 1 + (4 * matched.length) / required.length : 5, matched, missing: required.filter((s) => !have.includes(s)) }
+/** Weights sum to 100. Feasibility (skills, cost, speed, time) carries 65; earning potential only 35. */
+export const WEIGHTS = { skills: 25, cost: 15, speed: 15, time: 10, ease: 5, demand: 10, competition: 5, income: 5, recurring: 5, scalability: 5 } as const
+
+const rating = (r: number) => (r - 1) / 4
+const ratingWord = (r: number) => ['very low', 'low', 'moderate', 'high', 'very high'][r - 1]
+
+export function speedValue(weeks: number) {
+  return weeks <= 2 ? 1 : weeks <= 4 ? 0.85 : weeks <= 8 ? 0.6 : weeks <= 16 ? 0.35 : 0.15
 }
 
-/** Weighted average of the criteria, as a score out of 100. Highest first. */
-export function rankOpportunities(have: readonly Skill[], catalog: readonly CatalogItem[] = OPPORTUNITY_CATALOG): Ranked[] {
-  const max = CRITERIA.reduce((s, c) => s + c.weight * 5, 0)
-  return catalog
-    .map((item) => {
-      const { fit, matched, missing } = skillFit(item.skills, have)
-      const total = CRITERIA.reduce((s, c) => s + c.weight * (c.key === 'skillFit' ? fit : item.scores[c.key]), 0)
-      return { item, score: Math.round((total / max) * 100), skillFit: fit, matched, missing }
-    })
-    .sort((a, b) => b.score - a.score)
+/** How affordable the start-up cost is against what you can spend (0–1). */
+export function costValue(cost: Cents, available: Cents) {
+  if (cost === 0) return 1
+  if (available <= 0) return 0
+  return cost <= available ? 1 - 0.5 * (cost / available) : 0.25 * (available / cost)
+}
+
+export interface History { opportunities: readonly Opportunity[]; transactions: readonly Transaction[] }
+
+export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx: FinancialContext, history: History = { opportunities: [], transactions: [] }): Scored {
+  const { fit, matched, missing } = skillMatch(item.skills, profile)
+  const available = ctx.spareMonthlyCents !== null ? Math.max(0, Math.min(profile.startupBudgetCents, ctx.spareMonthlyCents)) : profile.startupBudgetCents
+  const cost = costValue(item.startupCostCents, available)
+  const time = item.minHoursPerWeek <= profile.hoursPerWeek ? 1 : profile.hoursPerWeek / item.minHoursPerWeek
+  const ease = { Beginner: 1, Intermediate: 0.65, Advanced: 0.3 }[item.difficulty]
+  const r = item.ratings
+
+  const f = (key: keyof typeof WEIGHTS, label: string, value: number, reason: string): Factor =>
+    ({ key, label, weight: WEIGHTS[key], value, points: WEIGHTS[key] * value, reason })
+  const factors = [
+    f('skills', 'Skill match', fit, matched.length
+      ? `You have ${matched.map((m) => `${m.name} (${m.level})`).join(', ')}${missing.length ? `; missing ${missing.join(', ')}` : ''}.`
+      : `None of the core skills (${item.skills.join(', ')}) are in your profile.`),
+    f('cost', 'Start-up cost', cost, item.startupCostCents === 0
+      ? 'Can start with no money up front.'
+      : `Needs about ${formatMoney(item.startupCostCents)} against ${formatMoney(available)} you can spend${ctx.spareMonthlyCents !== null && ctx.spareMonthlyCents < profile.startupBudgetCents ? ' (limited by your monthly cash flow)' : ' (your start-up budget)'}.`),
+    f('speed', 'Time to first income', speedValue(item.weeksToFirstIncome), `Realistically about ${item.weeksToFirstIncome} weeks before the first payment, if you work the plan.`),
+    f('time', 'Fits your available hours', time, time === 1
+      ? `Needs about ${item.minHoursPerWeek} h/week; you have ${profile.hoursPerWeek}.`
+      : `Needs about ${item.minHoursPerWeek} h/week but you have ${profile.hoursPerWeek}, so progress will be slower.`),
+    f('ease', 'Ease of getting started', ease, `${item.difficulty} difficulty.`),
+    f('demand', 'Demand / finding customers', rating(r.demand), `${ratingWord(r.demand)} demand (catalogue estimate; validate it).`),
+    f('competition', 'Competition', rating(r.competition), `${ratingWord(6 - r.competition)} competition.`),
+    f('income', 'Income potential', rating(r.income), `${ratingWord(r.income)} income per hour of work once established.`),
+    f('recurring', 'Recurring income', rating(r.recurring), `${ratingWord(r.recurring)} chance of income that repeats each month.`),
+    f('scalability', 'Long-term scalability', rating(r.scalability), `${ratingWord(r.scalability)} ability to grow beyond your own hours.`),
+  ]
+
+  // Personal adjustments, each stated so the user can see why.
+  const adjustments: Adjustment[] = []
+  const avoided = item.activities.filter((a) => profile.avoid.includes(a))
+  if (avoided.length) adjustments.push({ label: `Involves things you prefer to avoid: ${avoided.join(', ')}`, points: -8 * Math.min(2, avoided.length) })
+  if (profile.services.includes(item.service)) adjustments.push({ label: `${item.service} is a service you're comfortable selling`, points: 4 })
+  if (profile.workModes.length && !item.modes.some((m) => profile.workModes.includes(m))) adjustments.push({ label: `Doesn't match your preferred way of working (${profile.workModes.join(', ')})`, points: -10 })
+  if (ctx.spareMonthlyCents !== null && ctx.spareMonthlyCents <= 0 && item.startupCostCents > 0) adjustments.push({ label: 'Your recurring commitments leave no spare money, and this needs money up front', points: -10 })
+
+  const mine = history.opportunities.filter((o) => o.catalogKey === item.key)
+  if (mine.some((o) => o.status === 'abandoned') && !mine.some((o) => o.status !== 'abandoned')) adjustments.push({ label: 'You abandoned this opportunity before', points: -10 })
+  const earning = history.opportunities.filter((o) => o.status === 'earning' && o.catalogKey !== item.key && opportunityResults(o.id, history.transactions).revenue > 0)
+  const earningItems = earning.map((o) => catalogItem(o.catalogKey)).filter((c): c is CatalogItem => !!c)
+  const complement = earningItems.find((c) => c.complements.includes(item.key) || item.complements.includes(c.key))
+  if (complement) adjustments.push({ label: `Builds on what already earns for you (${complement.name})`, points: 6 })
+  else if (earningItems.some((c) => c.service === item.service)) adjustments.push({ label: `Overlaps with a ${item.service.toLowerCase()} service you already earn from`, points: -4 })
+
+  const raw = factors.reduce((s, x) => s + x.points, 0) + adjustments.reduce((s, a) => s + a.points, 0)
+  return {
+    item, factors, adjustments, matched, missing,
+    score: Math.max(0, Math.min(100, Math.round(raw))),
+    tracked: mine.some((o) => o.status !== 'abandoned'),
+  }
+}
+
+export function recommend(profile: IncomeProfile, ctx: FinancialContext, history?: History, catalog: readonly CatalogItem[] = OPPORTUNITY_CATALOG): Scored[] {
+  return catalog.map((c) => scoreOpportunity(c, profile, ctx, history)).sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
+}
+
+export interface Highlight { title: string; scored: Scored; why: string }
+
+/** The dashboard picks. Only opportunities you aren't already pursuing. */
+export function highlights(ranked: readonly Scored[]): Highlight[] {
+  const pool = ranked.filter((r) => !r.tracked)
+  if (!pool.length) return []
+  const best = pool[0]!
+  // Each pick prefers an opportunity not already shown, so the four cards offer real alternatives.
+  const shown = new Set([best])
+  const by = (cmp: (a: Scored, b: Scored) => number) => {
+    const rest = pool.filter((p) => !shown.has(p))
+    const pick = [...(rest.length ? rest : pool)].sort((a, b) => cmp(a, b) || b.score - a.score)[0]!
+    shown.add(pick)
+    return pick
+  }
+  const cheapest = by((a, b) => a.item.startupCostCents - b.item.startupCostCents)
+  const fastest = by((a, b) => a.item.weeksToFirstIncome - b.item.weeksToFirstIncome)
+  const longTerm = by((a, b) => longTermValue(b) - longTermValue(a))
+  return [
+    { title: 'Best opportunity to start with', scored: best, why: whyBest(best) },
+    { title: 'Lowest cost', scored: cheapest, why: cheapest.item.startupCostCents === 0 ? 'No money needed up front.' : `About ${formatMoney(cheapest.item.startupCostCents)} to start.` },
+    { title: 'Fastest route to first income', scored: fastest, why: `First payment possible in about ${fastest.item.weeksToFirstIncome} weeks.` },
+    { title: 'Best long-term opportunity', scored: longTerm, why: 'Strongest mix of recurring income, scalability and income potential that you can realistically start.' },
+  ]
+}
+
+/** Long-term upside, but only counted as far as you can actually get it going. */
+const longTermValue = (s: Scored) => (s.item.ratings.recurring + s.item.ratings.scalability + s.item.ratings.income) / 15 * 0.6 + (s.score / 100) * 0.4
+
+/** Plain-language reason built from the factors that contributed most. */
+export function whyBest(s: Scored) {
+  const strongest = [...s.factors].filter((f) => f.value >= 0.75).sort((a, b) => b.points - a.points).slice(0, 3)
+  const plus = s.adjustments.filter((a) => a.points > 0).map((a) => `${a.label}.`)
+  const parts = [...strongest.map((f) => f.reason), ...plus]
+  return parts.length ? parts.join(' ') : 'Highest overall score from your profile.'
+}
+
+// ── Financial projections ───────────────────────────────────────────────────────────────────
+
+export interface ProjectionResult { revenue: Cents; expenses: Cents; net: Cents; hours: number; netPerHour: Cents | null; paybackMonths: number | null }
+
+/** Monthly revenue, expenses and net profit (before tax) from the stated assumptions. */
+export function project(a: ProjectionAssumptions): ProjectionResult {
+  const revenue = Math.round(a.pricePerCustomerCents * a.customersPerMonth)
+  const expenses = Math.round(a.costPerCustomerCents * a.customersPerMonth) + a.fixedMonthlyCents
+  const net = revenue - expenses
+  const hours = Math.round(a.hoursPerCustomer * a.customersPerMonth * 10) / 10
+  return {
+    revenue, expenses, net, hours,
+    netPerHour: hours > 0 ? Math.round(net / hours) : null,
+    paybackMonths: a.startupCostCents === 0 ? 0 : net > 0 ? Math.ceil(a.startupCostCents / net) : null,
+  }
+}
+
+export const SCENARIOS = ['Conservative', 'Moderate', 'Ambitious'] as const
+
+/** The three scenarios use the catalogue's volumes with your price and cost assumptions. */
+export function scenarios(item: CatalogItem, a: ProjectionAssumptions = item.defaults) {
+  return item.volumes.map((customersPerMonth, i) => ({ name: SCENARIOS[i]!, customersPerMonth, ...project({ ...a, customersPerMonth }) }))
+}
+
+// ── Execution tracker ───────────────────────────────────────────────────────────────────────
+
+export const STATUS_LABEL: Record<OpportunityStatus, string> = {
+  'not-started': 'Not started', researching: 'Researching', preparing: 'Preparing', 'finding-customers': 'Finding customers',
+  'in-progress': 'In progress', earning: 'Generating income', paused: 'Paused', completed: 'Completed', abandoned: 'Abandoned',
+}
+export const isActive = (s: OpportunityStatus) => !['paused', 'completed', 'abandoned'].includes(s)
+
+export function tasksFromGuide(item: CatalogItem, newId: () => string = () => crypto.randomUUID()): OpportunityTask[] {
+  return item.stages.flatMap((st, stage) => st.tasks.map((text) => ({ id: newId(), text, stage, done: false })))
+}
+
+/** Whole-number percentage of tasks done; null when there are no tasks. */
+export function progress(tasks: readonly OpportunityTask[] = []) {
+  return tasks.length ? Math.round((tasks.filter((t) => t.done).length / tasks.length) * 100) : null
+}
+
+/** The next unfinished task: overdue/soonest due date first, then plan order. */
+export function nextTask(tasks: readonly OpportunityTask[] = []) {
+  const open = tasks.filter((t) => !t.done)
+  return open.filter((t) => t.dueDate).sort((a, b) => a.dueDate!.localeCompare(b.dueDate!))[0] ?? open[0]
+}
+
+/** What to work on next across active projects, most urgent first. */
+export function workNext(opps: readonly Opportunity[]) {
+  return opps
+    .filter((o) => isActive(o.status))
+    .flatMap((o) => { const t = nextTask(o.tasks); return t ? [{ opportunity: o, task: t }] : [] })
+    .sort((a, b) => (a.task.dueDate ?? '9999').localeCompare(b.task.dueDate ?? '9999'))
+}
+
+/**
+ * Money going in with nothing coming back: costs recorded, no revenue, and either over the
+ * estimated cost or 60+ days since it was started.
+ */
+export function needsReassessment(o: Opportunity, txs: readonly Transaction[], today: ISODate): string | null {
+  if (!isActive(o.status)) return null
+  const r = opportunityResults(o.id, txs)
+  if (r.costs === 0 || r.revenue > 0) return null
+  const overBudget = o.estimatedCostCents !== undefined && r.costs > o.estimatedCostCents
+  const old = o.createdAt.slice(0, 10) <= addDaysISO(today, -60)
+  if (!overBudget && !old) return null
+  return `${formatMoney(r.costs)} spent with no income yet${overBudget ? `, more than your ${formatMoney(o.estimatedCostCents!)} estimate` : ' after two months'}. Check whether customers have shown real interest; if not, change the offer or pause before spending more.`
+}
+
+export function trackerTotals(opps: readonly Opportunity[], txs: readonly Transaction[]) {
+  let revenue = 0, costs = 0
+  for (const o of opps) { const r = opportunityResults(o.id, txs); revenue += r.revenue; costs += r.costs }
+  return { revenue, costs, profit: revenue - costs, active: opps.filter((o) => isActive(o.status)).length }
+}
+
+/** A new tracked project from a catalogue opportunity, with the guide's tasks as its checklist. */
+export function projectFromCatalog(c: CatalogItem) {
+  return {
+    catalogKey: c.key, name: c.name, description: c.summary, skills: [...c.skills], startupCost: formatMoney(c.startupCostCents),
+    timeCommitment: `${c.minHoursPerWeek}+ hours a week`, earningModel: c.pricing, difficulty: c.difficulty,
+    firstSteps: [c.stages[0]!.tasks[0]!], status: 'not-started' as const, tasks: tasksFromGuide(c),
+    estimatedCostCents: c.startupCostCents, estimatedMonthlyCents: project(c.defaults).revenue, assumptions: { ...c.defaults },
+  }
 }

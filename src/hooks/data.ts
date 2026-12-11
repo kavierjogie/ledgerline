@@ -2,7 +2,6 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo } from 'react'
 import { db } from '@/db/db'
 import type { Category } from '@/db/schema'
-import { SKILLS, type Skill } from '@/lib/opportunities'
 import type { Cents } from '@/lib/money'
 
 /** Live queries: components re-render automatically whenever IndexedDB changes. */
@@ -24,12 +23,6 @@ export function useSettings() {
 export function useEverydaySpending(): Cents | null {
   const v = useSettings()?.everydaySpendingCents
   return typeof v === 'number' ? v : null
-}
-
-/** Skills used to rank income opportunities. Defaults to all listed skills. */
-export function useSkills(): Skill[] {
-  const v = useSettings()?.skills
-  return Array.isArray(v) ? (v.filter((s) => (SKILLS as readonly string[]).includes(s)) as Skill[]) : [...SKILLS]
 }
 
 export function useCategories() {

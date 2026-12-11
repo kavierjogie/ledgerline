@@ -1,7 +1,7 @@
 import Dexie from 'dexie'
 import { afterEach, describe, expect, it } from 'vitest'
 import { LedgerDB } from '@/db/db'
-import { migrateV1toV2 } from '@/lib/migrate'
+import { migrateV1toV2, migrateV2toV3 } from '@/lib/migrate'
 import { parseBackup } from '@/lib/backup'
 import { stamp } from './fixtures'
 
@@ -72,7 +72,7 @@ describe('IndexedDB upgrade', () => {
 
     const db = new LedgerDB(name)
     await db.open()
-    expect(db.verno).toBe(2)
+    expect(db.verno).toBe(3)
     expect(await db.transactions.count()).toBe(5)
     expect(await db.goals.count()).toBe(1)
     expect((await db.recurring.get('sal'))).not.toHaveProperty('nextDueDate')
@@ -90,8 +90,53 @@ describe('restoring an old backup', () => {
     const r = parseBackup(JSON.stringify({ app: 'ledgerline', schemaVersion: 1, exportedAt: '2026-11-30T00:00:00.000Z', data: { ...rest, opportunities, goals } }))
     expect(r.ok).toBe(true)
     if (!r.ok) return
-    expect(r.backup.schemaVersion).toBe(2)
+    expect(r.backup.schemaVersion).toBe(3)
     expect(r.backup.data.transactions.find((t) => t.id === 't3')!.occurrence).toBe('2026-11-25')
-    expect(r.backup.data.opportunities.map((o) => o.status)).toEqual(['earning', 'planning', 'abandoned'])
+    expect(r.backup.data.opportunities.map((o) => o.status)).toEqual(['earning', 'preparing', 'abandoned'])
+  })
+})
+
+describe('v2 → v3 data migration (opportunity tracker)', () => {
+  const v2opp = (id: string, status: string) => ({ id, name: id, description: '', skills: [], startupCost: '', timeCommitment: '', earningModel: '', difficulty: 'Beginner', firstSteps: [], status, ...stamp })
+
+  it("renames 'planning' to 'preparing' and leaves every other status and field alone", () => {
+    const data = { opportunities: ['researching', 'planning', 'in-progress', 'earning', 'abandoned'].map((s) => v2opp(s, s)), goals: [{ id: 'g' }] }
+    const m = migrateV2toV3(data)
+    expect(m.opportunities.map((o) => (o as { status: string }).status)).toEqual(['researching', 'preparing', 'in-progress', 'earning', 'abandoned'])
+    expect(m.goals).toEqual(data.goals)
+    expect(migrateV2toV3(m)).toEqual(m)
+  })
+
+  it('upgrades a real v2 database in place', async () => {
+    const name = `upgrade-v2-${Math.random()}`
+    const old = new Dexie(name)
+    old.version(2).stores({
+      transactions: 'id, kind, date, categoryId, recurringId, opportunityId, [kind+date], [recurringId+occurrence]', recurring: 'id, kind',
+      categories: 'id, kind, name', budgets: 'id, &categoryId', goals: 'id', goalContributions: 'id, goalId, date', investments: 'id, type',
+      investmentFlows: 'id, investmentId, date', investmentValuations: 'id, investmentId, date', balanceItems: 'id, kind',
+      balanceValuations: 'id, itemId, date', opportunities: 'id, status', settings: 'key', backupLog: 'id, createdAt',
+    })
+    await old.table('opportunities').bulkAdd([v2opp('a', 'planning'), v2opp('b', 'earning')])
+    await old.table('transactions').add({ id: 't', kind: 'income', name: 'x', amountCents: 100, categoryId: '', date: '2026-11-01', opportunityId: 'b', ...stamp })
+    old.close()
+
+    const db = new LedgerDB(name)
+    await db.open()
+    expect(db.verno).toBe(3)
+    expect((await db.opportunities.get('a'))!.status).toBe('preparing')
+    expect((await db.opportunities.get('b'))!.status).toBe('earning')
+    expect(await db.transactions.count()).toBe(1)
+    db.close()
+    await Dexie.delete(name)
+  })
+
+  it('restores a v2 backup, validating the new optional tracker fields', () => {
+    const tracked = { ...v2opp('c', 'in-progress'), tasks: [{ id: 'k', text: 'Do it', done: false, stage: 0, dueDate: '2026-12-20' }], hoursInvested: 3 }
+    const r = parseBackup(JSON.stringify({ app: 'ledgerline', schemaVersion: 2, exportedAt: '2026-12-01T00:00:00.000Z', data: { opportunities: [v2opp('a', 'planning'), tracked] } }))
+    expect(r.ok).toBe(true)
+    if (!r.ok) return
+    expect(r.backup.data.opportunities.map((o) => o.status)).toEqual(['preparing', 'in-progress'])
+    const bad = parseBackup(JSON.stringify({ app: 'ledgerline', schemaVersion: 3, exportedAt: 'x', data: { opportunities: [{ ...tracked, tasks: [{ id: 'k', text: '', done: false }] }] } }))
+    expect(bad.ok).toBe(false)
   })
 })

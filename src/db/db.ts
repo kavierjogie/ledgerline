@@ -4,10 +4,9 @@ import type {
   InvestmentFlow, InvestmentValuation, Opportunity, RecurringRule, Setting, Transaction,
 } from './schema'
 import { defaultCategories } from './defaults'
-import { buildDemoData } from '@/lib/demo'
-import { migrateV1toV2 } from '@/lib/migrate'
+import { migrateV1toV2, migrateV2toV3 } from '@/lib/migrate'
 
-export const SCHEMA_VERSION = 2
+export const SCHEMA_VERSION = 3
 export const REAL_DB = 'ledgerline'
 export const DEMO_DB = 'ledgerline-demo'
 
@@ -64,14 +63,29 @@ export class LedgerDB extends Dexie {
       const have = new Set(await tx.table('categories').toCollection().primaryKeys())
       await tx.table('categories').bulkAdd(defaultCategories().filter((c) => !have.has(c.id)))
     })
+    // v3: opportunity execution tracker. No index changes; only the 'planning' status is renamed.
+    this.version(3).stores({}).upgrade(async (tx) => {
+      const m = migrateV2toV3({ opportunities: await tx.table('opportunities').toArray() })
+      await tx.table('opportunities').bulkPut(m.opportunities)
+    })
     // Seed default categories on first creation only.
+    let seedDemo = false
     this.on('populate', (tx) => {
       void tx.table('categories').bulkAdd(defaultCategories())
-      // Only the separate demo database ever receives sample data.
-      if (name === DEMO_DB) {
-        for (const [table, rows] of Object.entries(buildDemoData())) void tx.table(table).bulkAdd(rows)
-      }
+      if (name === DEMO_DB) seedDemo = true
     })
+    // Only the separate demo database ever receives sample data. Loaded on demand (after creation),
+    // so the opportunity catalogue it uses isn't part of the first page load for everyone.
+    if (name === DEMO_DB) {
+      this.on('ready', async (vip) => {
+        if (!seedDemo) return
+        seedDemo = false
+        const data = (await import('@/lib/demo')).buildDemoData()
+        await vip.transaction('rw', Object.keys(data), async () => {
+          for (const [table, rows] of Object.entries(data)) await vip.table(table).bulkAdd(rows)
+        })
+      })
+    }
   }
 }
 

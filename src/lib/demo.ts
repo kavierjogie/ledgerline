@@ -1,6 +1,6 @@
 import type { Opportunity, RecurringRule, Transaction } from '@/db/schema'
 import { addMonthsISO, today } from './dates'
-import { OPPORTUNITY_CATALOG } from './opportunities'
+import { OPPORTUNITY_CATALOG, projectFromCatalog } from './opportunities'
 import { occurrencesBetween, type Frequency } from './recurring'
 
 /**
@@ -44,13 +44,13 @@ export function buildDemoData(now = today()) {
 
   const web = OPPORTUNITY_CATALOG.find((o) => o.key === 'small-business-websites')!
   const care = OPPORTUNITY_CATALOG.find((o) => o.key === 'site-maintenance')!
-  const fromCatalog = (c: typeof web, status: Opportunity['status'], notes?: string): Opportunity => ({
-    id: id('opp'), catalogKey: c.key, name: c.name, description: c.description, skills: c.skills, startupCost: c.startupCost,
-    timeCommitment: c.time, earningModel: c.pricing, difficulty: c.difficulty, firstSteps: [c.firstStep], status, notes, ...s,
-  })
+  const fromCatalog = (c: typeof web, status: Opportunity['status'], notes?: string, done = 0): Opportunity => {
+    const p = projectFromCatalog(c)
+    return { id: id('opp'), ...p, tasks: p.tasks.map((t, i) => ({ ...t, done: i < done })), status, notes, ...s }
+  }
   const opportunities = [
-    fromCatalog(web, 'earning', 'Two clients so far, both through referrals.'),
-    fromCatalog(care, 'researching'),
+    fromCatalog(web, 'earning', 'Two clients so far, both through referrals.', 14),
+    fromCatalog(care, 'preparing', undefined, 2),
   ]
   const webId = opportunities[0]!.id
   transactions.push(
