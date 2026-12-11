@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Briefcase, FlaskConical, Gauge, Menu, Repeat, Settings, ShieldAlert, TrendingUp, X } from 'lucide-react'
+import { Briefcase, Compass, FlaskConical, Gauge, Menu, Repeat, Settings, ShieldAlert, TrendingUp, X } from 'lucide-react'
 import { navigate, type Route } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { Button } from './ui'
@@ -10,8 +10,9 @@ import { differenceInCalendarDays } from 'date-fns'
 const NAV: { route: Route; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { route: 'dashboard', label: 'Dashboard', icon: Gauge },
   { route: 'income', label: 'Income', icon: TrendingUp },
-  { route: 'expenses', label: 'Recurring expenses', icon: Repeat },
-  { route: 'opportunities', label: 'Income opportunities', icon: Briefcase },
+  { route: 'expenses', label: 'Expenses', icon: Repeat },
+  { route: 'opportunities', label: 'Discover opportunities', icon: Compass },
+  { route: 'my-opportunities', label: 'My opportunities', icon: Briefcase },
   { route: 'settings', label: 'Settings', icon: Settings },
 ]
 export const routeLabel = (r: Route) => NAV.find((n) => n.route === r)?.label ?? ''

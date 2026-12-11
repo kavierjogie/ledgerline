@@ -1,8 +1,8 @@
 # Ledgerline
 
-A private, offline-first cash-flow and income-growth planner for one person with one main income. Record your income sources and recurring commitments once, see what's left each month, and plan realistic ways to earn more with the skills you already have. Built for South Africa (ZAR, DD/MM/YYYY, Africa/Johannesburg).
+A private, offline-first cash-flow and income-growth companion for people with one main income. Record your income and recurring commitments once and see what's left each month. Then discover realistic ways to earn a second income from the skills you have (or could learn next), **checked against live market demand**, and work towards your first paying customer. Built for South Africa (ZAR, DD/MM/YYYY, Africa/Johannesburg); the country setting steers market research.
 
-**Your data never leaves your browser.** No account, no backend, no analytics. A strict Content-Security-Policy (`connect-src 'self'`) means the browser itself blocks any request to another server.
+**Your financial data never leaves your browser.** No account, no database, no analytics. A strict Content-Security-Policy (`connect-src 'self'`) means the browser itself blocks requests to any other server. The one network feature, market research, goes to this site's own `/api/research` function and sends only an opportunity's search phrases and your country code.
 
 ## Sections
 
@@ -11,8 +11,9 @@ A private, offline-first cash-flow and income-growth planner for one person with
 | Dashboard | Expected monthly income, recurring expenses, what's left after recurring commitments (clearly not a bank balance), committed %, an optional savings-capacity estimate, a step chart of this or next month's cash flow, upcoming payments, next income date, largest expenses, income breakdown, and rule-based recommendations |
 | Income | Income sources with amount, frequency (weekly to annually), payment date, description, active/paused. Monthly and annual totals, share per source, dependence on the main source. Occasional additional income can be logged without keeping a full transaction history |
 | Recurring expenses | Name, amount, category, frequency, next payment date, essential flag, notes, active/paused. Monthly equivalents, monthly and annual commitments, high-cost and recent-change highlights, upcoming payments marked *expected* until you optionally confirm them |
-| Income opportunities | Ten ideas ranked by fit with your skills, start-up cost, time to start, profitability, difficulty, fit alongside a job and recurring potential. Each shows the problem, target customer, first customer, ZAR pricing, potential revenue (not profit), difficulty, time and a first step. Track status (researching → planning → in progress → earning / abandoned), notes, and real income and direct costs to see actual profit |
-| Settings | Backup and restore, everyday-spending estimate, your skills, expense categories, theme, demo mode, data from removed features, clear all data |
+| Discover opportunities | A one-minute skills quick-start, then 20 opportunities (admin, data, design, writing, photography and developer services) ranked by skills, learning needed, start-up cost, time to first income, hours and **market demand**. Each has live market evidence (local job adverts + international remote adverts, with sources, dates and limitations), a learning path from skills you have, a first-customer playbook, estimates clearly labelled as estimates, search, filters (incl. local vs online) and side-by-side comparison |
+| My opportunities | What to do next, R500 → R2 000 → R5 000 milestones, progress firsts (first lead contacted, first paying customer, first repeat customer), tasks, leads, outstanding payments and real income, costs and profit per opportunity |
+| Settings | Backup and restore, everyday-spending estimate, your country, expense categories, theme, demo mode, data from removed features, clear all data |
 
 What it deliberately does **not** do: track individual purchases, category budgets, investments, net worth, savings goals or detailed reports. Insights only use data you entered, and say so.
 
@@ -27,7 +28,7 @@ Requires Node.js 20 or newer.
 ```bash
 npm install
 npm run dev        # http://localhost:5173
-npm test           # unit tests: money, recurring, cash flow, insights, opportunities, migration, repo, backup
+npm test           # unit tests: money, recurring, cash flow, insights, opportunities, research, migration, repo, backup
 npm run build      # production build to dist/
 npm run preview    # serve the production build
 ```
@@ -41,7 +42,9 @@ To try it with sample data, use Settings → Demo mode. Demo data lives in a sep
 3. Leave the defaults (build `npm run build`, output `dist`) and click **Deploy**.
 4. Install it: in Chrome, the install icon in the address bar; on iPhone, Share → **Add to Home Screen**.
 
-No environment variables are needed. `vercel.json` sets the security headers and caching rules.
+`vercel.json` sets the security headers and caching rules. The `api/research.ts` file becomes a serverless function automatically.
+
+**Market research keys (optional, free).** Local job listings come from the [Adzuna API](https://developer.adzuna.com/). Register for a free key and add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` under Project → Settings → Environment Variables (server-side only; never prefix them with `VITE_`). Without them the app says local listings are "not configured" and still shows international remote evidence from [Jobicy](https://jobicy.com/), which needs no key. For local development put the same two lines in `.env.local` (see `.env.example`); `npm run dev` and `npm run preview` serve `/api/research` too.
 
 ## Your data: read this
 
@@ -72,9 +75,10 @@ Opening the app upgrades the database in place (schema v2). Recurring rules keep
 ```
 src/
   db/          Dexie database + versions, Zod schemas, write helpers, default categories
-  lib/         Pure logic: money, dates, recurring, cashflow, insights, opportunities, migrate, backup, demo data
+  lib/         Pure logic: money, dates, recurring, cashflow, insights, opportunities, research, countries, migrate, backup, demo data
   components/  UI kit (components/ui), shell, charts, recurring item forms and lists
-  pages/       Dashboard, Income, Expenses, Opportunities, Settings
+  pages/       Dashboard, Income, Expenses, Opportunities (Discover + My opportunities), Settings
+api/research.ts        The only server code: same-origin market-research function (Adzuna + Jobicy)
   test/        Vitest suites
 docs/ARCHITECTURE.md   Architecture, schema, calculations, migration and backup design
 ```
@@ -83,6 +87,7 @@ docs/ARCHITECTURE.md   Architecture, schema, calculations, migration and backup 
 
 - No sync between devices (by design). Backups are the transfer mechanism.
 - Projections assume recurring items are paid on schedule; they are not a bank balance.
-- Opportunity pricing and revenue are rough South African market ranges, not promises.
+- Opportunity pricing and revenue are rough South African estimates, labelled as such, not promises.
+- Market evidence is job adverts: they show what employers hire for, not freelance or small-business demand, and phrases are matched anywhere in an advert. Freelance marketplaces have no free API, so they appear as "check it yourself" links only.
 - The native date picker's display format follows your operating system; the app shows DD/MM/YYYY everywhere else.
 - Recommendations are rule-based, not financial advice.

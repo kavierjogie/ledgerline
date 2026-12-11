@@ -36,7 +36,7 @@ export const PLAYBOOKS: Record<PlaybookKey, Playbook> = {
     label: 'Local businesses and households',
     steps: [
       { title: 'Identify potential customers', points: [
-        'Search Google Maps for one business type in your area and note who has no website, a broken one or only a social media page.',
+        'Search Google Maps for one business type in your area and note who visibly has the problem you solve (for example no website, weak photos, a page that rarely posts, or admin they complain about).',
         'Look for signs of a real need: many reviews but no way to book or enquire, out-of-date prices or hours, “not secure” warnings.',
         'A good prospect is busy (reviews, activity) and visibly losing enquiries. Skip businesses that look inactive.',
         'Use only contact details the business publishes itself. Never buy or scrape personal data (POPIA).',

@@ -16,6 +16,8 @@ import { formatMoney, type Cents } from '@/lib/money'
 import { getTheme, setTheme, type Theme } from '@/lib/store'
 import { downloadText } from '@/lib/utils'
 import { differenceInCalendarDays } from 'date-fns'
+import { COUNTRIES } from '@/lib/countries'
+import { profileCountry, saveProfile, useProfile } from '@/lib/profile'
 
 /** Downloads a full JSON backup and records it. Shared by the backup button and pre-delete safety exports. */
 export async function downloadBackup() {
@@ -36,6 +38,7 @@ export default function Settings() {
       <div className="grid gap-6">
         <BackupSection />
         <PlanningSection />
+        <LocationSection />
         <CategoriesSection />
         <PreferencesSection />
         <PrivacySection />
@@ -176,6 +179,7 @@ function PrivacySection() {
           <li>Each web address has its own storage: the app on localhost and the deployed site don't share data.</li>
           <li>It never asks for bank details or passwords and does <strong className="text-foreground">not</strong> connect to your bank. Everything is typed in by you.</li>
           <li>Backups are JSON files you download and keep yourself. Ledgerline never uploads them anywhere.</li>
+          <li>The only network request with any content is <strong className="text-foreground">market research</strong>, and only when you ask for it: it sends an opportunity’s search phrases (like “excel”) and your country code to Ledgerline’s own research service on this site. Never your skills, area, income, expenses or notes. Results are saved here so they stay readable offline.</li>
           <li>It is <strong className="text-foreground">not encrypted</strong>. Anyone with access to this browser profile can read it.</li>
           <li>You're responsible for backups. Clearing site data or losing the device without one means the data is gone.</li>
         </ul>
@@ -247,6 +251,21 @@ function CategoriesSection() {
       <ConfirmDialog open={!!toRemove} onOpenChange={(o) => !o && setToRemove(null)} destructive={false} title={`Remove “${toRemove?.name}”?`}
         description="If any records use it, it will be archived (hidden from new entries, history kept). Otherwise it's deleted along with its budget."
         confirmLabel="Remove category" onConfirm={async () => { if (toRemove) { const r = await removeCategory(toRemove.id); toast.success(r === 'archived' ? 'Category archived (it has records)' : 'Category deleted') } setToRemove(null) }} />
+    </Card>
+  )
+}
+
+/** Country lives in the opportunity profile; it's here too because people look for it in Settings. */
+function LocationSection() {
+  const profile = useProfile()
+  return (
+    <Card>
+      <CardHeader title="Your country" description="Used to research local demand for income opportunities. International remote work is always included. Only the country code is sent for research, never your financial data." />
+      <CardBody className="max-w-xs">
+        <NativeSelect aria-label="Country" value={profileCountry(profile)} onChange={async (e) => { const err = await saveProfile({ ...profile, country: e.target.value }); if (err) toast.error(err); else toast.success('Country saved') }}>
+          {COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}
+        </NativeSelect>
+      </CardBody>
     </Card>
   )
 }

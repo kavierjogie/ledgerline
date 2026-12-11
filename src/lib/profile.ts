@@ -1,6 +1,9 @@
 import { useMemo } from 'react'
 import { MILESTONE_REVIEWS_KEY, PROFILE_KEY, SAVED_OPPORTUNITIES_KEY, milestoneReviewsSchema, profileSchema, savedOpportunitiesSchema, type IncomeProfile, type MilestoneReviews, type SkillLevel } from '@/db/schema'
 import { useSettings } from '@/hooks/data'
+import { setSetting } from '@/db/repo'
+import { DEFAULT_COUNTRY } from './countries'
+import { assessDemand, fetchResearch, researchKey, researchSchema, type DemandAssessment, type Reach, type Research } from './research'
 
 /**
  * Kept apart from the opportunity engine so reading the profile doesn't load the whole catalogue,
@@ -9,8 +12,14 @@ import { useSettings } from '@/hooks/data'
 
 const skill = (name: string, level: SkillLevel) => ({ name, level, enjoy: false, improve: false })
 
-/** Starting profile. Levels are a cautious first guess: edit them on the Profile tab. */
+/** A new user's starting point: nothing assumed. Discover asks for skills and country first. */
 export const DEFAULT_PROFILE: IncomeProfile = {
+  skills: [], experience: [], certifications: [], projects: [], services: [], avoid: [],
+  hoursPerWeek: 5, workModes: [], startupBudgetCents: 50_000, country: 'ZA',
+}
+
+/** Sample profile (a software developer) used by demo mode and tests. Never applied to real data. */
+export const DEMO_PROFILE: IncomeProfile = {
   skills: [
     skill('HTML and CSS', 'advanced'), skill('JavaScript', 'intermediate'), skill('TypeScript', 'intermediate'),
     skill('React', 'intermediate'), skill('Next.js', 'intermediate'), skill('Full-stack web development', 'intermediate'),
@@ -41,6 +50,8 @@ export const DEFAULT_PROFILE: IncomeProfile = {
   hoursPerWeek: 8,
   workModes: ['remote', 'freelance', 'local', 'online'],
   startupBudgetCents: 100_000,
+  country: 'ZA',
+  region: 'Cape Town',
 }
 
 /** Settings values are untrusted (they come from backups too): fall back to the default if invalid. */
@@ -68,4 +79,46 @@ export function useSavedOpportunities(): string[] {
 export function useMilestoneReviews(): MilestoneReviews {
   const v = useSettings()?.[MILESTONE_REVIEWS_KEY]
   return useMemo(() => { const r = milestoneReviewsSchema.safeParse(v); return r.success ? r.data : NO_REVIEWS }, [v])
+}
+
+/** Validates before writing, so an invalid profile never reaches the database. Returns an error message or null. */
+export async function saveProfile(p: IncomeProfile): Promise<string | null> {
+  const r = profileSchema.safeParse(p)
+  if (!r.success) return r.error.issues[0]?.message ?? 'Invalid profile'
+  await setSetting(PROFILE_KEY, r.data)
+  return null
+}
+
+export const profileCountry = (p: IncomeProfile) => p.country ?? DEFAULT_COUNTRY
+
+/** Stored market research for one country, by catalogue key. Invalid stored values are ignored. */
+export function useResearch(country: string): Map<string, Research> {
+  const settings = useSettings()
+  return useMemo(() => {
+    const out = new Map<string, Research>()
+    const prefix = researchKey('', country)
+    for (const [k, v] of Object.entries(settings ?? {})) {
+      if (!k.startsWith(prefix)) continue
+      const r = researchSchema.safeParse(v)
+      if (r.success && r.data.country === country) out.set(k.slice(prefix.length), r.data)
+    }
+    return out
+  }, [settings, country])
+}
+
+/** Demand assessments for the catalogue items that have stored research. */
+export function useEvidence(country: string, items: readonly { key: string; reach: Reach }[]) {
+  const research = useResearch(country)
+  return useMemo(() => {
+    const out = new Map<string, DemandAssessment>()
+    for (const i of items) { const r = research.get(i.key); if (r) out.set(i.key, assessDemand(r, i.reach)) }
+    return { research, assessments: out }
+  }, [research, items])
+}
+
+/** Fetches live evidence for one catalogue item and stores it locally. Throws ResearchUnavailable. */
+export async function runResearch(item: { key: string; research: readonly string[] }, country: string) {
+  const r = await fetchResearch(item.research, country)
+  await setSetting(researchKey(item.key, country), r)
+  return r
 }

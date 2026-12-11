@@ -1,6 +1,7 @@
 import type { Opportunity, RecurringRule, Transaction } from '@/db/schema'
 import { addMonthsISO, today } from './dates'
-import { OPPORTUNITY_CATALOG, projectFromCatalog } from './opportunities'
+import { DEMO_PROFILE, OPPORTUNITY_CATALOG, projectFromCatalog } from './opportunities'
+import { PROFILE_KEY } from '@/db/schema'
 import { occurrencesBetween, type Frequency } from './recurring'
 
 /**
@@ -71,5 +72,6 @@ export function buildDemoData(now = today()) {
     { id: id('tx'), kind: 'expense', name: 'Portfolio domain', amountCents: 19_900, categoryId: '', date: day(2, 5), opportunityId: webId, startup: true, ...s },
   )
 
-  return { recurring, transactions, opportunities }
+  const settings = [{ key: PROFILE_KEY, value: DEMO_PROFILE }]
+  return { recurring, transactions, opportunities, settings }
 }

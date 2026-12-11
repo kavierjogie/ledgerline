@@ -4,14 +4,21 @@ import { ArrowLeft, Bookmark, BookmarkCheck, Check, Copy, ExternalLink, Play, Ro
 import { Amount, MoneyInput } from '@/components/common'
 import { Badge, Button, Card, CardBody, CardHeader, Field, Input } from '@/components/ui'
 import type { IncomeProfile, Opportunity, ProjectionAssumptions } from '@/db/schema'
-import { isLongTerm, project, scenarios, whyBest, type Scored } from '@/lib/opportunities'
+import { isLongTerm, learningPath, project, scenarios, whyBest, type Scored } from '@/lib/opportunities'
+import { EvidenceBadge, MarketEvidence } from '@/components/market-evidence'
+import type { DemandAssessment, Research } from '@/lib/research'
 import type { Playbook } from '@/lib/acquisition'
 import { formatMoney } from '@/lib/money'
 import { cn } from '@/lib/utils'
 
+const REACH = { local: 'Customers near you', international: 'Sold online, anywhere', both: 'Local or online' } as const
+
 /** Full detail view for one opportunity in Discover, personalised with the user's profile and score. */
-export function OpportunityGuide({ scored, profile, tracked, saved, playbook, onBack, onStart, onToggleSave, onSaveAssumptions }: {
+export function OpportunityGuide({ scored, profile, country, research, assessment, tracked, saved, playbook, onBack, onStart, onToggleSave, onSaveAssumptions }: {
   scored: Scored
+  country: string
+  research?: Research
+  assessment?: DemandAssessment
   profile: IncomeProfile
   tracked?: Opportunity
   saved: boolean
@@ -24,10 +31,11 @@ export function OpportunityGuide({ scored, profile, tracked, saved, playbook, on
   const c = scored.item
   const showcase = profile.projects.filter((p) => c.showcase.keywords.some((k) => `${p.name} ${p.description}`.toLowerCase().includes(k)))
   const first = c.stages[0]!.tasks[0]!
+  const path = learningPath(c, profile)
   return (
     <div className="grid gap-5">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft />Discover</Button>
+        <Button variant="ghost" size="sm" onClick={onBack}><ArrowLeft />Back</Button>
         <span className="flex-1" />
         {tracked ? <Badge tone="positive">In My opportunities</Badge> : <>
           <Button variant="outline" onClick={onToggleSave} aria-pressed={saved}>{saved ? <BookmarkCheck /> : <Bookmark />}{saved ? 'Saved' : 'Save for later'}</Button>
@@ -37,7 +45,7 @@ export function OpportunityGuide({ scored, profile, tracked, saved, playbook, on
 
       <Card>
         <CardHeader title={<span className="text-xl">{c.name}</span>}
-          description={<span className="flex flex-wrap items-center gap-1.5">{c.category} · {c.difficulty} · {c.incomeModel}<Badge>{isLongTerm(c) ? 'Longer term' : 'Short term'}</Badge></span>}
+          description={<span className="flex flex-wrap items-center gap-1.5">{c.category} · {c.difficulty} · {c.incomeModel}<Badge>{isLongTerm(c) ? 'Longer term' : 'Short term'}</Badge><Badge>{REACH[c.reach]}</Badge><EvidenceBadge item={c} assessment={assessment} /></span>}
           action={<Badge tone={scored.score >= 70 ? 'positive' : scored.score >= 55 ? 'warning' : 'neutral'} className="num text-sm" title="Suitability score">{scored.score}/100</Badge>} />
         <CardBody className="grid gap-4 text-sm">
           <dl className="grid grid-cols-2 gap-3 rounded-md bg-surface-2/60 px-3 py-2 sm:grid-cols-4">
@@ -63,10 +71,18 @@ export function OpportunityGuide({ scored, profile, tracked, saved, playbook, on
                 {scored.matched.map((m) => <Badge key={m.name} tone="positive"><Check className="size-3" />{m.name} · {m.level}</Badge>)}
                 {scored.missing.map((s) => <Badge key={s} tone="negative"><X className="size-3" />{s}</Badge>)}
               </span>
+              {path.learn.length ? (
+                <span className="mt-2 block rounded-md bg-surface-2/60 px-3 py-2">
+                  <span className="font-medium">What to learn: </span>{path.learn.join(', ')}.{' '}
+                  {path.have.length ? <>You already know {path.have.join(' and ')}, so you are not starting from zero.</> : 'This is new ground for you, so allow extra time.'}
+                </span>
+              ) : null}
             </Section>
           </ol>
         </CardBody>
       </Card>
+
+      <MarketEvidence item={c} country={country} research={research} assessment={assessment} />
 
       <Card>
         <CardHeader title={<><Num n={5} />What you need to get started</>} />

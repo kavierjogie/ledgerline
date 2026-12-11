@@ -113,7 +113,7 @@ export function generateInsights(input: InsightInput): Insight[] {
       id: 'concentration', tone: 'opportunity', title: `${formatPct(top.share, 0)} of your income comes from ${top.name}`,
       detail: `If that source changes, everything else changes with it. ${input.recurringIdea ? `A small recurring stream such as ${input.recurringIdea.toLowerCase()} would diversify your income without taking much time each month.` : 'A small second income stream using skills you already have would reduce that risk.'}${s.remaining > 0 ? ` With ${perMonth(s.remaining)} left after commitments, a low-cost start doesn't need extra money, mainly time.` : ''}`,
       basis: `Income sources at their monthly equivalent${shares.some((x) => x.additional) ? ', plus additional income averaged over 12 months' : ''}.`,
-      link: { href: '#/opportunities', label: 'Income opportunities' },
+      link: { href: '#/opportunities', label: 'Discover opportunities' },
     })
   }
 
@@ -125,7 +125,7 @@ export function generateInsights(input: InsightInput): Insight[] {
         id: `opp-${o.id}`, tone: 'positive', title: `${o.name} has made ${formatMoney(r.profit)} profit`,
         detail: o.status === 'earning' ? 'It is producing real income. Consider whether a recurring offer (a monthly plan or retainer) could make it steadier.' : 'It has produced real income. Mark it as earning if it continues.',
         basis: `${formatMoney(r.revenue)} income − ${formatMoney(r.costs)} costs recorded against this opportunity.`,
-        link: { href: '#/opportunities', label: 'My opportunities' },
+        link: { href: '#/my-opportunities', label: 'My opportunities' },
       })
     }
   }

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 
 // ── Hash routing (works on any static host, no rewrites needed) ───────────────────────────────
-export const ROUTES = ['dashboard', 'income', 'expenses', 'opportunities', 'settings'] as const
+export const ROUTES = ['dashboard', 'income', 'expenses', 'opportunities', 'my-opportunities', 'settings'] as const
 export type Route = (typeof ROUTES)[number]
 
 const parse = (): Route => {

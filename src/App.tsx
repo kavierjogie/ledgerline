@@ -10,6 +10,7 @@ const pages: Record<Route, ComponentType> = {
   income: lazy(() => import('./pages/Income')),
   expenses: lazy(() => import('./pages/Expenses')),
   opportunities: lazy(() => import('./pages/Opportunities')),
+  'my-opportunities': lazy(() => import('./pages/Opportunities').then((m) => ({ default: m.MyOpportunitiesPage }))),
   settings: lazy(() => import('./pages/Settings')),
 }
 

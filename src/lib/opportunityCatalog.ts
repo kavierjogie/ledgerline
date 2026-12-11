@@ -1,4 +1,6 @@
 import type { Activity, ProjectionAssumptions, ServiceType, WorkMode } from '@/db/schema'
+import type { Reach } from './research'
+import { GENERAL_OPPORTUNITIES } from './opportunityCatalogGeneral'
 
 /**
  * Curated opportunities with complete implementation guides. All prices, volumes and timings are
@@ -6,7 +8,7 @@ import type { Activity, ProjectionAssumptions, ServiceType, WorkMode } from '@/d
  * promises. Each item says what needs validating. Nothing here is fetched from the internet.
  */
 
-export const CATEGORIES = ['Small business websites', 'Business automation', 'Custom software development', 'Digital products', 'Other income'] as const
+export const CATEGORIES = ['Admin and data services', 'Creative services', 'Small business websites', 'Business automation', 'Custom software development', 'Digital products', 'Other income'] as const
 export type Category = (typeof CATEGORIES)[number]
 
 /** How the money comes in. Used for the Discover filters. */
@@ -60,11 +62,20 @@ export interface CatalogItem {
   playbook: PlaybookKey
   /** What usually goes wrong or takes longer than expected. */
   challenges: string[]
+  /**
+   * Phrases searched in live job adverts as evidence of demand (max 3). Only these and the country
+   * code are ever sent for research. Empty = adverts don't measure this (e.g. products).
+   */
+  research: string[]
+  /** Where customers mainly are: in your area, online anywhere, or both. */
+  reach: Reach
+  /** Skills that make the missing core skills quicker to learn (the learning path). */
+  buildsOn: string[]
 }
 
-const R = (rand: number) => rand * 100
+export const R = (rand: number) => rand * 100
 
-export const OPPORTUNITY_CATALOG: CatalogItem[] = [
+const DEVELOPER_OPPORTUNITIES: CatalogItem[] = [
   {
     key: 'small-business-websites',
     name: 'Websites for small local businesses',
@@ -152,6 +163,9 @@ Kind regards,
     complements: ['site-maintenance', 'internal-tools', 'automation-services'],
     incomeModel: 'Once-off projects',
     playbook: 'local-business',
+    research: ['web developer', 'wordpress developer'],
+    reach: 'local',
+    buildsOn: ['Graphic design', 'Canva'],
     challenges: [
       "Many owners say yes in person and then go quiet: expect most contacts not to reply.",
       "Collecting content (photos, prices, text) from busy owners is usually the slowest part of the job.",
@@ -236,6 +250,9 @@ Kind regards,
     complements: ['small-business-websites', 'landing-pages', 'internal-tools'],
     incomeModel: 'Monthly retainer',
     playbook: 'local-business',
+    research: ['website maintenance', 'wordpress'],
+    reach: 'both',
+    buildsOn: [],
     challenges: [
       "Low monthly fees mean you need several clients before it is worth much.",
       "Clients can treat a small plan as unlimited support unless the limits are written down.",
@@ -317,6 +334,9 @@ Thanks,
     complements: ['site-maintenance', 'digital-products'],
     incomeModel: 'Once-off projects',
     playbook: 'business-client',
+    research: ['landing page', 'webflow'],
+    reach: 'international',
+    buildsOn: ['Graphic design', 'Copywriting'],
     challenges: [
       "Campaign deadlines are short and fixed, which is hard around a full-time job.",
       "Marketers already have developers; you need to be noticeably faster or more reliable.",
@@ -404,6 +424,9 @@ Kind regards,
     complements: ['site-maintenance', 'automation-services', 'micro-saas', 'reporting-dashboards'],
     incomeModel: 'Once-off projects',
     playbook: 'business-client',
+    research: ['power apps', 'low code'],
+    reach: 'both',
+    buildsOn: ['Excel', 'Administration'],
     challenges: [
       "Scope grows easily: agree in writing what is and is not included.",
       "Owners often underestimate how much a custom tool costs compared with a spreadsheet.",
@@ -488,6 +511,9 @@ Regards,
     complements: ['ai-integration', 'reporting-dashboards', 'internal-tools'],
     incomeModel: 'Once-off projects',
     playbook: 'business-client',
+    research: ['automation specialist', 'zapier'],
+    reach: 'both',
+    buildsOn: ['Excel', 'Administration'],
     challenges: [
       "Businesses rarely describe their process clearly: expect to map it with them first.",
       "Automations break when the apps they connect change; plan for maintenance.",
@@ -572,6 +598,9 @@ Kind regards,
     complements: ['automation-services', 'internal-tools'],
     incomeModel: 'Once-off projects',
     playbook: 'business-client',
+    research: ['ai engineer', 'chatbot'],
+    reach: 'both',
+    buildsOn: [],
     challenges: [
       "AI answers can be wrong: you must test carefully and keep a human in the loop.",
       "API usage costs vary with volume, so price usage separately or cap it.",
@@ -654,6 +683,9 @@ Regards,
     complements: ['automation-services', 'stats-consulting', 'internal-tools'],
     incomeModel: 'Once-off projects',
     playbook: 'business-client',
+    research: ['power bi', 'data analyst'],
+    reach: 'both',
+    buildsOn: ['Excel', 'Data analysis'],
     challenges: [
       "The data is usually messy and spread over several spreadsheets.",
       "Owners may not know which numbers they need until they see a first draft.",
@@ -736,6 +768,9 @@ Thanks,
     complements: ['digital-products', 'technical-tutoring'],
     incomeModel: 'Once-off projects',
     playbook: 'freelance',
+    research: ['react developer', 'full stack developer'],
+    reach: 'international',
+    buildsOn: [],
     challenges: [
       "Platforms are crowded, and the first reviews are the hardest to get.",
       "Fees and currency conversion reduce what you actually receive.",
@@ -818,6 +853,9 @@ Message me on [contact] to book.`,
     complements: ['stats-consulting', 'freelance-dev'],
     incomeModel: 'Hourly or per session',
     playbook: 'learner',
+    research: ['coding tutor', 'programming instructor'],
+    reach: 'both',
+    buildsOn: ['Teaching'],
     challenges: [
       "Demand follows the academic calendar: busy before tests and exams, quiet in holidays.",
       "Students cancel at short notice; agree a cancellation rule up front.",
@@ -895,6 +933,9 @@ Free 20-minute scoping call: [contact].`,
     complements: ['technical-tutoring', 'reporting-dashboards'],
     incomeModel: 'Hourly or per session',
     playbook: 'learner',
+    research: ['statistical analysis', 'research assistant'],
+    reach: 'both',
+    buildsOn: ['Excel', 'Data analysis'],
     challenges: [
       "Academic integrity rules: the analysis and writing must remain the student’s own work.",
       "Deadlines cluster around submission dates.",
@@ -973,6 +1014,9 @@ I built it from patterns I use in my own projects. Feedback very welcome, especi
     complements: ['freelance-dev', 'landing-pages', 'micro-saas'],
     incomeModel: 'Product sales',
     playbook: 'product',
+    research: [],
+    reach: 'international',
+    buildsOn: [],
     challenges: [
       "Most templates sell few copies without an audience: treat this as a long-term stream.",
       "Support questions and updates continue after each sale.",
@@ -1052,6 +1096,9 @@ Thanks,
     complements: ['internal-tools', 'digital-products'],
     incomeModel: 'Subscriptions',
     playbook: 'product',
+    research: [],
+    reach: 'international',
+    buildsOn: [],
     challenges: [
       "It usually takes many months to reach meaningful income, and most attempts earn little.",
       "Marketing, support and billing take as much time as building.",
@@ -1132,6 +1179,9 @@ Would that be useful?
     complements: ['freelance-dev', 'digital-products'],
     incomeModel: 'Once-off projects',
     playbook: 'business-client',
+    research: ['qa tester', 'technical writer'],
+    reach: 'international',
+    buildsOn: ['Writing'],
     challenges: [
       'Founders often value testing only after a painful bug, so the free first report matters.',
       'Scope creep: testing "everything" has no end. Always list the flows and devices covered.',
@@ -1214,6 +1264,9 @@ Thanks,
     complements: ['site-maintenance', 'technical-tutoring'],
     incomeModel: 'Hourly or per session',
     playbook: 'local-business',
+    research: ['it support', 'desktop support'],
+    reach: 'local',
+    buildsOn: ['Communication'],
     challenges: [
       'Friends and family may expect help for free; state your price before you start.',
       'Call-outs need travel time, which lowers what you earn per hour.',
@@ -1221,3 +1274,6 @@ Thanks,
     ],
   },
 ]
+
+/** General opportunities (admin, data, creative) first: they suit the most people. */
+export const OPPORTUNITY_CATALOG: CatalogItem[] = [...GENERAL_OPPORTUNITIES, ...DEVELOPER_OPPORTUNITIES]

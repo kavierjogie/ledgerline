@@ -1,4 +1,4 @@
-import type { Transaction } from '@/db/schema'
+import type { Opportunity, Transaction } from '@/db/schema'
 import { isAdditionalIncome } from './cashflow'
 import type { ISODate } from './dates'
 import type { Cents } from './money'
@@ -71,4 +71,24 @@ export function milestoneProgress(txs: readonly Transaction[], today: ISODate): 
     remaining: current === null ? 0 : target - received,
     pct: current === null ? 100 : Math.floor((received / target) * 100),
   }
+}
+
+/**
+ * The small "firsts" on the way to a second income, each from the user's own records only.
+ * Celebrates real progress (a lead contacted, a customer paid), not potential.
+ */
+export function firsts(opps: readonly Opportunity[], txs: readonly Transaction[], today: ISODate) {
+  const oppIncome = txs.filter((t) => t.kind === 'income' && t.opportunityId && t.date <= today)
+  const leads = opps.flatMap((o) => o.prospects ?? [])
+  const payments = new Map<string, number>()
+  for (const t of oppIncome) { const k = `${t.opportunityId}:${t.customer?.trim().toLowerCase() ?? ''}`; if (t.customer?.trim()) payments.set(k, (payments.get(k) ?? 0) + 1) }
+  const earningStreams = new Set(oppIncome.map((t) => t.opportunityId)).size
+  return [
+    { label: 'Chose an opportunity to pursue', done: opps.length > 0 },
+    { label: 'Contacted a potential customer', done: leads.some((l) => l.stage !== 'identified' && l.stage !== 'researched') },
+    { label: 'First paying customer', done: oppIncome.length > 0 || leads.some((l) => l.stage === 'won') },
+    { label: 'First R500 earned', done: milestoneProgress(txs, today).milestones[0]!.reachedOn !== null },
+    { label: 'First repeat customer', done: [...payments.values()].some((n) => n > 1) },
+    { label: 'A second income stream is earning', done: earningStreams >= 1 && opps.some((o) => o.status === 'earning') },
+  ]
 }

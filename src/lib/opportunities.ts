@@ -11,7 +11,8 @@ import { formatMoney, type Cents } from './money'
 import { CATEGORIES, INCOME_MODELS, OPPORTUNITY_CATALOG, type CatalogItem, type Category, type IncomeModel, type PlaybookKey } from './opportunityCatalog'
 import { PLAYBOOKS, acquisitionStep } from './acquisition'
 import type { MilestoneProgress } from './milestones'
-export { DEFAULT_PROFILE, parseProfile } from './profile'
+import type { DemandAssessment } from './research'
+export { DEFAULT_PROFILE, DEMO_PROFILE, parseProfile } from './profile'
 
 export { CATEGORIES, INCOME_MODELS, OPPORTUNITY_CATALOG, type CatalogItem, type Category, type IncomeModel }
 export const catalogItem = (key?: string) => OPPORTUNITY_CATALOG.find((c) => c.key === key)
@@ -21,12 +22,29 @@ export const catalogItem = (key?: string) => OPPORTUNITY_CATALOG.find((c) => c.k
 const LEVEL_WEIGHT: Record<SkillLevel, number> = { beginner: 0.5, intermediate: 0.8, advanced: 1 }
 const norm = (s: string) => s.trim().toLowerCase()
 
+const FILLER = new Set(['and', 'of', 'the', 'microsoft', 'ms', 'basic', 'skills'])
+const words = (s: string) => new Set(norm(s).split(/[^a-z0-9#+]+/).filter((w) => w && !FILLER.has(w)))
+
+/** Same skill when every word of the shorter name is in the longer: “Excel” = “Microsoft Excel”, “HTML” = “HTML and CSS”. */
+export function sameSkill(a: string, b: string) {
+  const [x, y] = [words(a), words(b)]
+  const [short, long] = x.size <= y.size ? [x, y] : [y, x]
+  return short.size > 0 && [...short].every((w) => long.has(w))
+}
+const findSkill = (name: string, profile: IncomeProfile) => profile.skills.find((s) => sameSkill(s.name, name))
+
 export function skillMatch(required: readonly string[], profile: IncomeProfile) {
-  const have = new Map(profile.skills.map((s) => [norm(s.name), s]))
-  const matched = required.flatMap((r) => { const s = have.get(norm(r)); return s ? [{ name: r, level: s.level }] : [] })
-  const missing = required.filter((r) => !have.has(norm(r)))
+  const matched = required.flatMap((r) => { const s = findSkill(r, profile); return s ? [{ name: r, level: s.level }] : [] })
+  const missing = required.filter((r) => !findSkill(r, profile))
   const fit = required.length ? matched.reduce((t, m) => t + LEVEL_WEIGHT[m.level], 0) / required.length : 1
   return { fit, matched, missing }
+}
+
+/** Skills you have that make the missing ones quicker to learn (“you know Excel, so Power BI is a realistic next step”). */
+export function learningPath(item: CatalogItem, profile: IncomeProfile) {
+  const missing = skillMatch(item.skills, profile).missing
+  const have = missing.length ? item.buildsOn.flatMap((b) => (findSkill(b, profile) ? [b] : [])) : []
+  return { have, learn: missing }
 }
 
 // ── Financial context (only from data the user has entered) ─────────────────────────────────
@@ -85,7 +103,7 @@ export function costValue(cost: Cents, available: Cents) {
 
 export interface History { opportunities: readonly Opportunity[]; transactions: readonly Transaction[] }
 
-export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx: FinancialContext, history: History = { opportunities: [], transactions: [] }): Scored {
+export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx: FinancialContext, history: History = { opportunities: [], transactions: [] }, evidence?: DemandAssessment): Scored {
   const { fit, matched, missing } = skillMatch(item.skills, profile)
   const available = ctx.spareMonthlyCents !== null ? Math.max(0, Math.min(profile.startupBudgetCents, ctx.spareMonthlyCents)) : profile.startupBudgetCents
   const cost = costValue(item.startupCostCents, available)
@@ -107,7 +125,9 @@ export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx:
       ? `Needs about ${item.minHoursPerWeek} h/week; you have ${profile.hoursPerWeek}.`
       : `Needs about ${item.minHoursPerWeek} h/week but you have ${profile.hoursPerWeek}, so progress will be slower.`),
     f('ease', 'Ease of getting started', ease, `${item.difficulty} difficulty.`),
-    f('demand', 'Demand / finding customers', rating(r.demand), `${ratingWord(r.demand)} demand (catalogue estimate; validate it).`),
+    evidence && !evidence.exploratory
+      ? f('demand', 'Market demand', evidence.value, `${cap(evidence.level!)} demand in live job adverts (${evidence.confidence} confidence, checked ${evidence.retrievedAt.slice(0, 10)}${evidence.stale ? ', out of date' : ''}).`)
+      : f('demand', 'Market demand', rating(r.demand) * 0.8, `${cap(ratingWord(r.demand)!)} demand is a catalogue estimate, not yet checked against live evidence${evidence ? ' (the last check found no usable source)' : ''}. Unverified estimates count for less.`),
     f('competition', 'Competition', rating(r.competition), `${ratingWord(6 - r.competition)} competition.`),
     f('income', 'Income potential', rating(r.income), `${ratingWord(r.income)} income per hour of work once established.`),
     f('recurring', 'Recurring income', rating(r.recurring), `${ratingWord(r.recurring)} chance of income that repeats each month.`),
@@ -118,6 +138,8 @@ export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx:
   const adjustments: Adjustment[] = []
   const avoided = item.activities.filter((a) => profile.avoid.includes(a))
   if (avoided.length) adjustments.push({ label: `Involves things you prefer to avoid: ${avoided.join(', ')}`, points: -8 * Math.min(2, avoided.length) })
+  const path = learningPath(item, profile)
+  if (path.have.length) adjustments.push({ label: `Builds on what you know (${path.have.join(', ')}), so ${path.learn.join(', ')} is quicker to learn`, points: 5 })
   if (profile.services.includes(item.service)) adjustments.push({ label: `${item.service} is a service you're comfortable selling`, points: 4 })
   if (profile.workModes.length && !item.modes.some((m) => profile.workModes.includes(m))) adjustments.push({ label: `Doesn't match your preferred way of working (${profile.workModes.join(', ')})`, points: -10 })
   if (ctx.spareMonthlyCents !== null && ctx.spareMonthlyCents <= 0 && item.startupCostCents > 0) adjustments.push({ label: 'Your recurring commitments leave no spare money, and this needs money up front', points: -10 })
@@ -138,8 +160,8 @@ export function scoreOpportunity(item: CatalogItem, profile: IncomeProfile, ctx:
   }
 }
 
-export function recommend(profile: IncomeProfile, ctx: FinancialContext, history?: History, catalog: readonly CatalogItem[] = OPPORTUNITY_CATALOG): Scored[] {
-  return catalog.map((c) => scoreOpportunity(c, profile, ctx, history)).sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
+export function recommend(profile: IncomeProfile, ctx: FinancialContext, history?: History, catalog: readonly CatalogItem[] = OPPORTUNITY_CATALOG, evidence: (key: string) => DemandAssessment | undefined = () => undefined): Scored[] {
+  return catalog.map((c) => scoreOpportunity(c, profile, ctx, history, evidence(c.key))).sort((a, b) => b.score - a.score || a.item.name.localeCompare(b.item.name))
 }
 
 export type PickKind = 'start-now' | 'fastest' | 'long-term'
@@ -193,7 +215,7 @@ function whyStartNow(s: Scored) {
 }
 function whyFastest(s: Scored) {
   const c = s.item
-  return `A first payment is realistic in about ${c.weeksToFirstIncome} weeks if you work the plan: ${c.incomeModel.toLowerCase()}, with ${ratingWord(c.ratings.demand)} demand to find the first customer (an estimate to validate).`
+  return `A first payment is realistic in about ${c.weeksToFirstIncome} weeks if you work the plan (${c.incomeModel.toLowerCase()}). Check the market evidence before committing.`
 }
 function whyLongTerm(s: Scored) {
   const r = s.item.ratings
@@ -301,6 +323,7 @@ export function projectFromCatalog(c: CatalogItem, startedOn?: ISODate) {
 
 /** Your own ideas are matched to the closest playbook through their category. */
 const CATEGORY_PLAYBOOK: Record<Category, PlaybookKey> = {
+  'Admin and data services': 'business-client', 'Creative services': 'local-business',
   'Small business websites': 'local-business', 'Business automation': 'business-client', 'Custom software development': 'business-client',
   'Digital products': 'product', 'Other income': 'freelance',
 }
@@ -322,8 +345,11 @@ export interface DiscoverFilters {
   time: '' | 'up-to-4' | 'up-to-8' | 'more'
   model: IncomeModel | ''
   horizon: '' | 'short' | 'long'
+  /** Local = customers near you; international = sold online to anyone. */
+  reach: '' | 'local' | 'international'
+  search: string
 }
-export const NO_FILTERS: DiscoverFilters = { category: '', cost: '', difficulty: '', time: '', model: '', horizon: '' }
+export const NO_FILTERS: DiscoverFilters = { category: '', cost: '', difficulty: '', time: '', model: '', horizon: '', reach: '', search: '' }
 
 export function matchesFilters(c: CatalogItem, f: DiscoverFilters) {
   const costMax = { '': Infinity, free: 0, 'under-500': 50_000, 'under-2000': 200_000 }[f.cost]
@@ -331,6 +357,8 @@ export function matchesFilters(c: CatalogItem, f: DiscoverFilters) {
   const timeOk = f.time === '' || (f.time === 'up-to-4' ? hours <= 4 : f.time === 'up-to-8' ? hours <= 8 : hours > 8)
   return (!f.category || c.category === f.category) && c.startupCostCents <= costMax && (!f.difficulty || c.difficulty === f.difficulty)
     && timeOk && (!f.model || c.incomeModel === f.model) && (!f.horizon || (f.horizon === 'long') === isLongTerm(c))
+    && (!f.reach || c.reach === 'both' || c.reach === f.reach)
+    && (!f.search.trim() || [c.name, c.summary, c.category, ...c.skills].join(' ').toLowerCase().includes(f.search.trim().toLowerCase()))
 }
 
 // ── Per-opportunity finances (actual money only) ────────────────────────────────────────────

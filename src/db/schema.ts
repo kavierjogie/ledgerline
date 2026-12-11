@@ -202,7 +202,7 @@ export const WORK_MODES = ['remote', 'freelance', 'local', 'online'] as const
 /** Activities an opportunity involves. The profile can mark some as ones to avoid. */
 export const ACTIVITIES = ['Cold outreach', 'Client meetings', 'Teaching', 'Ongoing support', 'Marketing and content', 'Long projects'] as const
 /** Kinds of service, so the profile can say which ones you're comfortable selling. */
-export const SERVICE_TYPES = ['Websites', 'Web applications', 'Automation', 'AI integrations', 'Data and reporting', 'Tutoring and mentoring', 'Digital products', 'Contract development', 'Testing and documentation', 'Technical support'] as const
+export const SERVICE_TYPES = ['Websites', 'Web applications', 'Automation', 'AI integrations', 'Data and reporting', 'Tutoring and mentoring', 'Digital products', 'Contract development', 'Testing and documentation', 'Technical support', 'Admin support', 'Design and content'] as const
 
 export const profileSchema = z.object({
   skills: z.array(z.object({
@@ -219,6 +219,10 @@ export const profileSchema = z.object({
   hoursPerWeek: z.number().min(0).max(80),
   workModes: z.array(z.enum(WORK_MODES)),
   startupBudgetCents: cents,
+  /** ISO 3166 alpha-2. Optional so older profiles stay valid; treated as ZA when missing. */
+  country: z.string().regex(/^[A-Z]{2}$/).optional(),
+  /** General area (city or province). Kept on this device; never sent for research. */
+  region: text(80).optional(),
 })
 
 export const settingSchema = z.object({ key: text(60), value: z.unknown() })

@@ -1,22 +1,69 @@
 import { useState } from 'react'
 import { toast } from 'sonner'
-import { Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { Lock, Plus, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { MoneyInput } from '@/components/common'
 import { Button, Card, CardBody, CardHeader, Field, Input, NativeSelect } from '@/components/ui'
 import { ConfirmDialog } from '@/components/ui/dialog'
-import { setSetting } from '@/db/repo'
-import { ACTIVITIES, PROFILE_KEY, SERVICE_TYPES, SKILL_LEVELS, WORK_MODES, profileSchema, type IncomeProfile, type SkillLevel } from '@/db/schema'
-import { DEFAULT_PROFILE } from '@/lib/opportunities'
+import { ACTIVITIES, SERVICE_TYPES, SKILL_LEVELS, WORK_MODES, type IncomeProfile, type SkillLevel } from '@/db/schema'
+import { DEFAULT_PROFILE, OPPORTUNITY_CATALOG } from '@/lib/opportunities'
+import { COUNTRIES } from '@/lib/countries'
+import { profileCountry, saveProfile } from '@/lib/profile'
 
-/** Validates before writing, so an invalid profile never reaches the database. */
+/** Everyday skills offered as one-tap picks. Names match the catalogue's skill names. */
+const COMMON_SKILLS = [
+  'Excel', 'Administration', 'Communication', 'Customer service', 'Writing', 'Data analysis', 'Bookkeeping', 'Teaching',
+  'Graphic design', 'Canva', 'Photography', 'Photo editing', 'Marketing', 'HTML and CSS', 'JavaScript', 'Python',
+] as const
+/** Every skill name Ledgerline knows, for the add-skill suggestions. */
+const KNOWN_SKILLS = [...new Set([...COMMON_SKILLS, ...OPPORTUNITY_CATALOG.flatMap((c) => [...c.skills, ...c.buildsOn])])].sort()
+
+const PRIVACY = 'Stays on this device. When you check market evidence, only the opportunity’s search phrases and your country are sent; never your skills, area, income or expenses.'
+
 async function save(p: IncomeProfile) {
-  const r = profileSchema.safeParse(p)
-  if (!r.success) { toast.error(r.error.issues[0]?.message ?? 'Invalid profile'); return }
-  await setSetting(PROFILE_KEY, r.data)
+  const error = await saveProfile(p)
+  if (error) toast.error(error)
 }
 
 const chip = (on: boolean) => `cursor-pointer rounded-full border px-3 py-1 text-[13px] transition-colors ${on ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong text-muted hover:text-foreground'}`
 const toggle = <T,>(list: readonly T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
+
+/** First-run card: the minimum needed for useful recommendations, in under a minute. */
+export function SkillsQuickStart({ profile }: { profile: IncomeProfile }) {
+  const [picked, setPicked] = useState<string[]>([])
+  const [country, setCountry] = useState(profileCountry(profile))
+  const [hours, setHours] = useState(profile.hoursPerWeek)
+  const [budget, setBudget] = useState<number | null>(profile.startupBudgetCents)
+  const submit = async () => {
+    const error = await saveProfile({
+      ...profile, country, hoursPerWeek: hours, startupBudgetCents: budget ?? 0,
+      skills: [...profile.skills, ...picked.map((name) => ({ name, level: 'intermediate' as const, enjoy: false, improve: false }))],
+    })
+    if (error) toast.error(error)
+    else toast.success('Profile saved. Your recommendations are below.')
+  }
+  return (
+    <Card className="border-accent/40">
+      <CardHeader title={<span className="flex items-center gap-2"><Sparkles className="size-4 text-accent" />What can you already do?</span>}
+        description="Pick the skills you use at work or at home. Ledgerline matches them to opportunities people pay for, and shows what you could learn next." />
+      <CardBody className="grid gap-5">
+        <Chips label="Your skills (tap all that apply)" options={COMMON_SKILLS} value={picked} onChange={setPicked} />
+        <div className="grid gap-4 sm:grid-cols-3">
+          <Field label="Country" htmlFor="qs-country" hint="Used to research local demand.">
+            <NativeSelect id="qs-country" value={country} onChange={(e) => setCountry(e.target.value)}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</NativeSelect>
+          </Field>
+          <Field label="Hours a week you could spare" htmlFor="qs-hours">
+            <Input id="qs-hours" type="number" min={0} max={80} value={hours} onChange={(e) => setHours(Math.max(0, Math.min(80, Number(e.target.value) || 0)))} />
+          </Field>
+          <Field label="Most you'd spend to start" htmlFor="qs-budget"><MoneyInput id="qs-budget" allowZero value={budget} onChange={setBudget} /></Field>
+        </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <Button disabled={!picked.length} onClick={() => void submit()}>Show my opportunities</Button>
+          <p className="flex items-center gap-1.5 text-xs text-muted"><Lock className="size-3.5" />{PRIVACY}</p>
+        </div>
+      </CardBody>
+    </Card>
+  )
+}
 
 export function IncomeProfileEditor({ profile }: { profile: IncomeProfile }) {
   const p = profile
@@ -32,7 +79,20 @@ export function IncomeProfileEditor({ profile }: { profile: IncomeProfile }) {
   }
   return (
     <div className="grid gap-5">
-      <p className="text-sm text-muted">Recommendations are calculated from this profile. Skill levels change the score: beginner counts half as much as advanced. Everything stays in this browser.</p>
+      <p className="flex items-start gap-1.5 text-sm text-muted"><Lock className="mt-0.5 size-3.5 shrink-0" />Recommendations are calculated from this profile. Skill levels change the score: beginner counts half as much as advanced. {PRIVACY}</p>
+
+      <Card>
+        <CardHeader title="Where you are" description="Your country decides which local job market is researched. International remote work is always included." />
+        <CardBody className="grid gap-4 sm:grid-cols-2">
+          <Field label="Country" htmlFor="pf-country">
+            <NativeSelect id="pf-country" value={profileCountry(p)} onChange={(e) => void update({ country: e.target.value })}>{COUNTRIES.map((c) => <option key={c.code} value={c.code}>{c.name}</option>)}</NativeSelect>
+          </Field>
+          <Field label="General area (optional)" htmlFor="pf-region" hint="City or province, for your own reference. Not sent anywhere.">
+            <Input id="pf-region" maxLength={80} defaultValue={p.region ?? ''} key={p.region ?? ''} placeholder="e.g. Durban"
+              onBlur={(e) => { const v = e.target.value.trim(); if (v !== (p.region ?? '')) void update({ region: v || undefined }) }} />
+          </Field>
+        </CardBody>
+      </Card>
 
       <Card>
         <CardHeader title="Skills" description="Set an honest level. Mark skills you enjoy or want to improve." />
@@ -61,7 +121,8 @@ export function IncomeProfileEditor({ profile }: { profile: IncomeProfile }) {
             </table>
           </div>
           <form className="mt-3 flex gap-2" onSubmit={(e) => { e.preventDefault(); addSkill() }}>
-            <Input aria-label="New skill" placeholder="Add a skill" maxLength={60} value={newSkill} onChange={(e) => setNewSkill(e.target.value)} />
+            <Input aria-label="New skill" placeholder="Add a skill, e.g. Excel" maxLength={60} list="known-skills" value={newSkill} onChange={(e) => setNewSkill(e.target.value)} />
+            <datalist id="known-skills">{KNOWN_SKILLS.map((k) => <option key={k} value={k} />)}</datalist>
             <Button type="submit" variant="outline" disabled={!newSkill.trim()}><Plus />Add</Button>
           </form>
         </CardBody>

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { IncomeProfile, Opportunity } from '@/db/schema'
 import {
-  DEFAULT_PROFILE, NO_FILTERS, OPPORTUNITY_CATALOG, WEIGHTS, catalogItem, costValue, dashboardSummary, financialContext, isLongTerm, longTermValue, matchesFilters, needsReassessment, nextAction, nextTask, opportunityFinance, opportunityNextStep, picks,
+  DEFAULT_PROFILE, DEMO_PROFILE, NO_FILTERS, OPPORTUNITY_CATALOG, WEIGHTS, catalogItem, costValue, dashboardSummary, financialContext, isLongTerm, longTermValue, matchesFilters, needsReassessment, nextAction, nextTask, opportunityFinance, opportunityNextStep, picks,
   parseProfile, progress, project, projectFromCatalog, recommend, scenarios, scoreOpportunity, skillMatch, speedValue, tasksFromGuide,
   trackerTotals, workNext, type FinancialContext,
 } from '@/lib/opportunities'
@@ -11,7 +11,7 @@ import { PLAYBOOKS, acquisitionStep } from '@/lib/acquisition'
 import { milestoneProgress } from '@/lib/milestones'
 
 const NO_MONEY: FinancialContext = { spareMonthlyCents: null, explanation: '' }
-const profile = (p: Partial<IncomeProfile> = {}): IncomeProfile => ({ ...DEFAULT_PROFILE, ...p })
+const profile = (p: Partial<IncomeProfile> = {}): IncomeProfile => ({ ...DEMO_PROFILE, ...p })
 const item = (key: string) => catalogItem(key)!
 const opp = (p: Partial<Opportunity>): Opportunity => ({
   id: 'o1', name: 'x', description: '', skills: [], startupCost: '', timeCommitment: '', earningModel: '', difficulty: 'Beginner', firstSteps: [], status: 'in-progress', ...stamp, ...p,
@@ -66,7 +66,7 @@ describe('profile', () => {
 describe('scoring', () => {
   it('produces a 0–100 score that equals its explained factors plus adjustments', () => {
     for (const c of OPPORTUNITY_CATALOG) {
-      const s = scoreOpportunity(c, DEFAULT_PROFILE, NO_MONEY)
+      const s = scoreOpportunity(c, DEMO_PROFILE, NO_MONEY)
       const sum = s.factors.reduce((t, f) => t + f.points, 0) + s.adjustments.reduce((t, a) => t + a.points, 0)
       expect(s.score).toBe(Math.max(0, Math.min(100, Math.round(sum))))
       for (const f of s.factors) expect(f.reason.length, `${c.key}.${f.key}`).toBeGreaterThan(5)
@@ -83,11 +83,11 @@ describe('scoring', () => {
 
   it('lacking the skills lowers the score', () => {
     const none = profile({ skills: [] })
-    expect(scoreOpportunity(item('ai-integration'), none, NO_MONEY).score).toBeLessThan(scoreOpportunity(item('ai-integration'), DEFAULT_PROFILE, NO_MONEY).score)
+    expect(scoreOpportunity(item('ai-integration'), none, NO_MONEY).score).toBeLessThan(scoreOpportunity(item('ai-integration'), DEMO_PROFILE, NO_MONEY).score)
   })
 
   it('beginner level scores lower than advanced for the same skills', () => {
-    const at = (level: 'beginner' | 'advanced') => profile({ skills: DEFAULT_PROFILE.skills.map((s) => ({ ...s, level })) })
+    const at = (level: 'beginner' | 'advanced') => profile({ skills: DEMO_PROFILE.skills.map((s) => ({ ...s, level })) })
     expect(scoreOpportunity(item('reporting-dashboards'), at('beginner'), NO_MONEY).score).toBeLessThan(scoreOpportunity(item('reporting-dashboards'), at('advanced'), NO_MONEY).score)
   })
 
@@ -104,7 +104,7 @@ describe('scoring', () => {
 
 describe('personalised recommendations', () => {
   it('ranks highest first and prioritises feasibility over earning potential', () => {
-    const r = recommend(DEFAULT_PROFILE, NO_MONEY)
+    const r = recommend(DEMO_PROFILE, NO_MONEY)
     expect(r.map((x) => x.score)).toEqual([...r.map((x) => x.score)].sort((a, b) => b - a))
     // The highest-upside but slowest, costliest idea is not near the top.
     expect(r.findIndex((x) => x.item.key === 'micro-saas')).toBeGreaterThan(5)
@@ -112,9 +112,9 @@ describe('personalised recommendations', () => {
 
   it('with no spare money, prefers opportunities that need no start-up cost', () => {
     const broke: FinancialContext = { spareMonthlyCents: -50_000, explanation: '' }
-    const s = scoreOpportunity(item('ai-integration'), DEFAULT_PROFILE, broke)
+    const s = scoreOpportunity(item('ai-integration'), DEMO_PROFILE, broke)
     expect(s.adjustments.some((a) => a.points === -10 && /no spare money/.test(a.label))).toBe(true)
-    expect(picks(recommend(DEFAULT_PROFILE, broke))[0]!.scored.item.startupCostCents).toBe(0)
+    expect(picks(recommend(DEMO_PROFILE, broke))[0]!.scored.item.startupCostCents).toBe(0)
   })
 
   it('only uses cash flow when income has been entered', () => {
@@ -126,7 +126,7 @@ describe('personalised recommendations', () => {
   it('suggests complementary opportunities when one already earns, and flags tracked ones', () => {
     const web = opp({ id: 'w', catalogKey: 'small-business-websites', status: 'earning' })
     const history = { opportunities: [web], transactions: [tx({ kind: 'income', amountCents: 300_000, date: '2026-11-01', opportunityId: 'w' })] }
-    const r = recommend(DEFAULT_PROFILE, NO_MONEY, history)
+    const r = recommend(DEMO_PROFILE, NO_MONEY, history)
     const care = r.find((x) => x.item.key === 'site-maintenance')!
     expect(care.adjustments.some((a) => a.points > 0 && /already earns/.test(a.label))).toBe(true)
     expect(r.find((x) => x.item.key === 'small-business-websites')!.tracked).toBe(true)
@@ -134,13 +134,13 @@ describe('personalised recommendations', () => {
   })
 
   it('lowers opportunities you abandoned before', () => {
-    const before = scoreOpportunity(item('landing-pages'), DEFAULT_PROFILE, NO_MONEY).score
-    const after = scoreOpportunity(item('landing-pages'), DEFAULT_PROFILE, NO_MONEY, { opportunities: [opp({ catalogKey: 'landing-pages', status: 'abandoned' })], transactions: [] }).score
+    const before = scoreOpportunity(item('landing-pages'), DEMO_PROFILE, NO_MONEY).score
+    const after = scoreOpportunity(item('landing-pages'), DEMO_PROFILE, NO_MONEY, { opportunities: [opp({ catalogKey: 'landing-pages', status: 'abandoned' })], transactions: [] }).score
     expect(after).toBe(before - 10)
   })
 
   it('gives three different picks, each consistent with its title', () => {
-    const r = recommend(DEFAULT_PROFILE, NO_MONEY)
+    const r = recommend(DEMO_PROFILE, NO_MONEY)
     const [start, fastest, longTerm] = picks(r)
     expect([start!.kind, fastest!.kind, longTerm!.kind]).toEqual(['start-now', 'fastest', 'long-term'])
     expect(new Set([start!.scored, fastest!.scored, longTerm!.scored]).size).toBe(3)
@@ -154,7 +154,7 @@ describe('personalised recommendations', () => {
 
   it('never recommends what you already pursue, and returns nothing when everything is tracked', () => {
     const all = OPPORTUNITY_CATALOG.map((c, i) => opp({ id: `o${i}`, catalogKey: c.key }))
-    expect(picks(recommend(DEFAULT_PROFILE, NO_MONEY, { opportunities: all, transactions: [] }))).toEqual([])
+    expect(picks(recommend(DEMO_PROFILE, NO_MONEY, { opportunities: all, transactions: [] }))).toEqual([])
   })
 })
 
@@ -176,7 +176,12 @@ describe('discover', () => {
     expect(keys({ cost: 'under-500' })).toContain('small-business-websites')
     expect(keys({ difficulty: 'Advanced' })).toEqual(['micro-saas'])
     expect(keys({ time: 'up-to-4' }).every((k) => catalogItem(k)!.minHoursPerWeek <= 4)).toBe(true)
-    expect(keys({ model: 'Monthly retainer' })).toEqual(['site-maintenance'])
+    expect(keys({ model: 'Monthly retainer' })).toContain('site-maintenance')
+    expect(keys({ model: 'Monthly retainer' }).every((k) => catalogItem(k)!.incomeModel === 'Monthly retainer')).toBe(true)
+    expect(keys({ reach: 'local' }).every((k) => catalogItem(k)!.reach !== 'international')).toBe(true)
+    expect(keys({ reach: 'international' })).not.toContain('product-photography')
+    expect(keys({ search: 'EXCEL' })).toEqual(expect.arrayContaining(['spreadsheet-systems', 'data-cleanup-reporting']))
+    expect(keys({ search: 'zzz-nothing' })).toEqual([])
     expect(keys({ horizon: 'short' }).every((k) => catalogItem(k)!.weeksToFirstIncome <= 6)).toBe(true)
     expect(keys({ category: 'Business automation', horizon: 'long' })).toEqual(['ai-integration'])
   })
@@ -241,7 +246,7 @@ describe('opportunity tracking', () => {
   })
 
   it('summarises the dashboard counts, tasks and upcoming deadlines', () => {
-    const r = recommend(DEFAULT_PROFILE, NO_MONEY)
+    const r = recommend(DEMO_PROFILE, NO_MONEY)
     const opps = [
       opp({ id: 'a', status: 'earning', catalogKey: 'landing-pages', tasks: [{ id: '1', text: 'one', done: true }, { id: '2', text: 'two', done: false, dueDate: '2026-12-20' }, { id: '3', text: 'far', done: false, dueDate: '2027-03-01' }], outstanding: [{ id: 'x', customer: 'C', amountCents: 5_000, dueDate: '2026-12-15' }] }),
       opp({ id: 'b', status: 'completed', tasks: [{ id: '4', text: 'ignored', done: false }] }),
@@ -253,7 +258,7 @@ describe('opportunity tracking', () => {
 
   it('next action: chases overdue money first, then starts the best pick when nothing is active', () => {
     const ms = milestoneProgress([], T)
-    const r = recommend(DEFAULT_PROFILE, NO_MONEY)
+    const r = recommend(DEMO_PROFILE, NO_MONEY)
     expect(nextAction({ opps: [o], txs, saved: [], picks: picks(r), milestone: ms, today: T })!.title).toMatch(/owed by Salon/)
     const fresh = nextAction({ opps: [], txs: [], saved: [], picks: picks(r), milestone: ms, today: T })!
     expect(fresh.catalogKey).toBe(picks(r)[0]!.scored.item.key)

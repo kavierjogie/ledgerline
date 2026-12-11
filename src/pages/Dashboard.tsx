@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertTriangle, CheckCircle2, FlaskConical, Info, Lock, Plus, Sparkles } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2, FlaskConical, Info, Lock, Plus, Sparkles } from 'lucide-react'
 import { Amount, PageHeader, Stat } from '@/components/common'
 import { Button, Card, CardBody, CardHeader, Segmented } from '@/components/ui'
 import { BarList, CashFlowChart } from '@/components/charts'
@@ -7,10 +7,10 @@ import { OccurrenceList, useRuleDialog } from '@/components/recurring'
 import { MilestoneTrack } from '@/components/milestones'
 import { milestoneProgress } from '@/lib/milestones'
 import { useCategories, useEverydaySpending, useOpportunities, useRecurring, useTransactions } from '@/hooks/data'
-import { useProfile } from '@/lib/profile'
+import { profileCountry, useEvidence, useProfile, useSavedOpportunities } from '@/lib/profile'
 import { activeRules, byMonthlyDesc, incomeBreakdown, monthProjection, nextIncome, occurrences, summarise } from '@/lib/cashflow'
 import { generateInsights, type Insight, type InsightTone } from '@/lib/insights'
-import { financialContext, recommend } from '@/lib/opportunities'
+import { OPPORTUNITY_CATALOG, financialContext, nextAction, picks, recommend } from '@/lib/opportunities'
 import { addDaysISO, formatDate, periodContaining, shiftPeriod, today } from '@/lib/dates'
 import { formatMoney, formatPct } from '@/lib/money'
 import { monthlyEquivalent } from '@/lib/recurring'
@@ -36,12 +36,19 @@ export default function Dashboard() {
   const next = useMemo(() => nextIncome(rules, t), [rules, t])
   const shares = useMemo(() => incomeBreakdown(rules, txs, t), [rules, txs, t])
   const largest = useMemo(() => byMonthlyDesc(activeRules(rules, 'expense')).slice(0, 5), [rules])
+  const saved = useSavedOpportunities()
+  const { assessments } = useEvidence(profileCountry(profile), OPPORTUNITY_CATALOG)
+  const ranked = useMemo(() => recommend(profile, financialContext(rules, everyday), { opportunities: opps, transactions: txs }, OPPORTUNITY_CATALOG, (k) => assessments.get(k)), [profile, rules, everyday, opps, txs, assessments])
   const insights = useMemo(() => {
-    const recurringIdea = recommend(profile, financialContext(rules, everyday), { opportunities: opps, transactions: txs }).find((r) => !r.tracked && r.item.ratings.recurring >= 4)?.item.name
+    const recurringIdea = profile.skills.length ? ranked.find((r) => !r.tracked && r.item.ratings.recurring >= 4)?.item.name : undefined
     return generateInsights({ rules, transactions: txs, opportunities: opps, everydaySpending: everyday, today: t, recurringIdea })
-  }, [rules, txs, opps, everyday, t, profile])
+  }, [rules, txs, opps, everyday, t, ranked, profile.skills.length])
 
   const ms = useMemo(() => milestoneProgress(txs, t), [txs, t])
+  const grow = useMemo(() => {
+    const pickList = profile.skills.length ? picks(ranked) : []
+    return { action: nextAction({ opps, txs, saved, picks: pickList, milestone: ms, today: t }), best: pickList[0] }
+  }, [ranked, opps, txs, saved, ms, t, profile.skills.length])
   const empty = rules.length === 0
   return (
     <>
@@ -125,13 +132,23 @@ export default function Dashboard() {
         </Card>
 
         <div className="grid min-w-0 grid-cols-1 content-start gap-6">
-          <Card>
-            <CardHeader title="Extra income milestones" description="Additional income received, not projected" action={<a className="text-[13px] text-accent underline-offset-4 hover:underline" href="#/opportunities">Opportunities</a>} />
-            <CardBody className="grid gap-2">
+          <Card className="border-accent/40">
+            <CardHeader title="Grow your income" description="Extra income received, and your next step" action={<a className="text-[13px] text-accent underline-offset-4 hover:underline" href="#/my-opportunities">My opportunities</a>} />
+            <CardBody className="grid gap-3">
               <MilestoneTrack progress={ms} />
               <p className="text-sm">{ms.current === null
                 ? <>All milestones reached: <strong className="num">{formatMoney(ms.received)}</strong> received.</>
                 : <><strong className="num">{formatMoney(ms.received)}</strong> of {formatMoney(ms.milestones[ms.current]!.target)} <span className="text-muted">· {formatMoney(ms.remaining)} to go</span></>}</p>
+              {!profile.skills.length ? (
+                <a href="#/opportunities" className="rounded-md bg-accent-soft/60 px-3 py-2 text-sm hover:underline">
+                  <span className="font-medium">Find your first extra income stream.</span> Tell Ledgerline what you can do and see realistic opportunities, checked against real demand. <ArrowRight className="inline size-3.5" />
+                </a>
+              ) : grow.action ? (
+                <a href={grow.action.opportunityId ? '#/my-opportunities' : '#/opportunities'} className="rounded-md bg-accent-soft/60 px-3 py-2 text-sm hover:underline">
+                  <span className="block text-xs text-muted">Next step</span><span className="font-medium">{grow.action.title}</span>
+                </a>
+              ) : null}
+              {grow.best && !opps.some((o) => o.status !== 'abandoned') ? <p className="text-xs text-muted">Best match for your skills: <a className="text-accent underline-offset-4 hover:underline" href="#/opportunities">{grow.best.scored.item.name}</a></p> : null}
             </CardBody>
           </Card>
           <Card>
