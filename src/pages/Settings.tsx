@@ -174,6 +174,8 @@ function PrivacySection() {
         <ul className="list-disc space-y-1 pl-5 text-muted">
           <li>It does <strong className="text-foreground">not</strong> sync between devices or browsers. Data on your laptop and phone are separate. Use backups to move data.</li>
           <li>Each web address has its own storage: the app on localhost and the deployed site don't share data.</li>
+          <li>It never asks for bank details or passwords and does <strong className="text-foreground">not</strong> connect to your bank. Everything is typed in by you.</li>
+          <li>Backups are JSON files you download and keep yourself. Ledgerline never uploads them anywhere.</li>
           <li>It is <strong className="text-foreground">not encrypted</strong>. Anyone with access to this browser profile can read it.</li>
           <li>You're responsible for backups. Clearing site data or losing the device without one means the data is gone.</li>
         </ul>
@@ -369,6 +371,9 @@ function AboutSection() {
         <Row label="Data version">{SCHEMA_VERSION}</Row>
         <Row label="Storage">IndexedDB (Dexie.js), this browser only</Row>
         <Row label="Time zone">Africa/Johannesburg</Row>
+        <Row label="Built by">Kavier Jogie</Row>
+        <Row label="Source code"><a className="text-accent underline" href="https://github.com/kavierjogie/ledgerline" target="_blank" rel="noreferrer noopener">GitHub</a></Row>
+        <p className="mt-2 text-muted sm:col-span-2">Ledgerline is a free, open-source personal finance tool. There is no company, account or server behind it: the site only serves the app's files. Questions, bugs or security issues: <a className="text-accent underline" href="https://github.com/kavierjogie/ledgerline/issues" target="_blank" rel="noreferrer noopener">open an issue on GitHub</a>.</p>
         <p className="mt-2 text-muted sm:col-span-2">Recommendations are rule-based calculations on your own records, not financial advice. Opportunity figures are estimates, not guaranteed earnings.</p>
       </CardBody>
     </Card>

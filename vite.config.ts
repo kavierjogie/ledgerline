@@ -13,7 +13,6 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: 'prompt',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
         name: 'Ledgerline — personal finance',
         short_name: 'Ledgerline',
@@ -28,7 +27,13 @@ export default defineConfig({
           { src: 'pwa-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
-      workbox: { globPatterns: ['**/*.{js,css,html,svg,png,woff2}'], navigateFallback: '/index.html' },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        navigateFallback: '/index.html',
+        // Routing is hash-based, so only the root is an app page. Other navigations (e.g. /sw.js typed
+        // into the address bar) go to the network instead of being answered with the app shell.
+        navigateFallbackAllowlist: [/^\/(index\.html)?(\?.*)?$/],
+      },
     }),
   ],
   build: { chunkSizeWarningLimit: 600 },

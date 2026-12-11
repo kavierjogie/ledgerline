@@ -218,7 +218,7 @@ function Welcome({ onIncome, onExpense }: { onIncome: () => void; onExpense: () 
           <p className="mt-1 max-w-xl text-sm text-muted">
             Add your salary and each recurring payment once: rent, internet, insurance, subscriptions. Ledgerline projects them forward automatically, so you only come back when something changes.
           </p>
-          <p className="mt-3 flex items-center gap-2 text-xs text-muted"><Lock className="size-3.5" />Stored only in this browser. Nothing is sent anywhere.</p>
+          <p className="mt-3 flex items-center gap-2 text-xs text-muted"><Lock className="size-3.5" />Stored only in this browser. No account, no bank connection, nothing is sent anywhere.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button onClick={onIncome}><Plus />Add income</Button>

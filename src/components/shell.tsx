@@ -51,6 +51,7 @@ function SidebarFooter() {
   return (
     <p className="px-2.5 text-xs leading-relaxed text-muted">
       Your data is stored only in this browser. <a className="underline" href="#/settings">Back it up</a> regularly.
+      <br /><a className="underline" href="https://github.com/kavierjogie/ledgerline" target="_blank" rel="noreferrer noopener">Open source on GitHub</a>
     </p>
   )
 }
