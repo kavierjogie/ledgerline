@@ -7,8 +7,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div className="min-w-0">
-        <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">{title}</h1>
-        {description ? <p className="mt-1 max-w-2xl text-sm text-muted">{description}</p> : null}
+        <h1 className="text-3xl leading-tight md:text-4xl">{title}</h1>
+        {description ? <p className="mt-2 max-w-[68ch] text-sm text-muted">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div> : null}
     </header>
@@ -39,8 +39,8 @@ export function Amount({ cents, tone = 'none', signed, compact, className }: { c
 export function Stat({ label, value, sub, className }: { label: string; value: React.ReactNode; sub?: React.ReactNode; className?: string }) {
   return (
     <div className={cn('min-w-0', className)}>
-      <p className="text-[13px] text-muted">{label}</p>
-      <p className="mt-1 truncate text-xl font-semibold tracking-tight num">{value}</p>
+      <p className="text-xs text-muted">{label}</p>
+      <p className="mt-1 text-xl font-bold num">{value}</p>
       {sub ? <p className="mt-0.5 text-xs text-muted">{sub}</p> : null}
     </div>
   )

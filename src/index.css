@@ -1,57 +1,72 @@
 @import 'tailwindcss';
-@import '@fontsource-variable/geist';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import '@fontsource-variable/newsreader';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* Ledgerline tokens. Paper + ink + bottle green; semantic positive/negative kept muted. */
+/*
+ * Ledgerline "Ruled Ledger" tokens. Warm paper, ink, bottle green; ruled rows instead of boxes.
+ * Newsreader for headings and headline figures only (large sizes); Atkinson Hyperlegible Next for
+ * everything people read, chosen for distinct 0/O and 1/l/I in amounts. All text pairs meet WCAG AA.
+ */
 :root {
-  --background: #f1efea;
-  --surface: #faf9f6;
-  --surface-2: #e9e6df;
-  --foreground: #1a1f1c;
-  --muted: #5f655f;
-  --border: #dcd8cf;
-  --border-strong: #c7c2b6;
+  --background: #f3f0e8;
+  --surface: #fbfaf6;
+  --surface-2: #eae5d9;
+  --foreground: #1b1f1c;
+  --muted: #525b55;
+  --border: #d3cbb9;
+  --border-strong: #857e6f;
+  --rule: #1b1f1c;
   --accent: #1f5c45;
-  --accent-soft: #dbe8e0;
-  --accent-foreground: #f6f5f0;
-  --positive: #2e7d54;
-  --negative: #a63d32;
+  --accent-soft: #dce9e1;
+  --accent-foreground: #f7f5ef;
+  --positive: #1e6a46;
+  --negative: #9b3328;
   --negative-soft: #f3dfdb;
-  --warning: #9a6b12;
+  --warning: #7e560d;
   --warning-soft: #f4e8cc;
   --ring: #1f5c45;
-  --chart-income: #278057;
-  --chart-expense: #6b6fc0;
-  --chart-net: #b0802f;
-  --chart-grid: #e4e0d7;
+  --chart-income: #2b7a55;
+  --chart-expense: #51648c;
+  --chart-net: #9a6a1c;
+  --chart-grid: #e2dccf;
 }
 
 .dark {
-  --background: #141917;
-  --surface: #1b211e;
-  --surface-2: #232b27;
-  --foreground: #e8e6df;
-  --muted: #9aa39c;
-  --border: #2c3530;
-  --border-strong: #3b4640;
-  --accent: #6fbf95;
-  --accent-soft: #1f3a2e;
-  --accent-foreground: #0f1512;
-  --positive: #6fbf95;
-  --negative: #e27b6e;
+  --background: #111614;
+  --surface: #19201c;
+  --surface-2: #222a25;
+  --foreground: #ece8de;
+  --muted: #a6afa8;
+  --border: #36423b;
+  --border-strong: #6b776f;
+  --rule: #a6afa8;
+  --accent: #7cc8a0;
+  --accent-soft: #1d3a2d;
+  --accent-foreground: #0d1511;
+  --positive: #7cc8a0;
+  --negative: #ee8a7c;
   --negative-soft: #3a2320;
-  --warning: #d9ad55;
+  --warning: #e3b867;
   --warning-soft: #3a3020;
-  --ring: #6fbf95;
-  --chart-income: #36a070;
-  --chart-expense: #7f86d8;
-  --chart-net: #bf8d3f;
+  --ring: #8ed4ae;
+  --chart-income: #4fb083;
+  --chart-expense: #8ea2d6;
+  --chart-net: #d7a24e;
   --chart-grid: #2a332e;
 }
 
 @theme inline {
-  --font-sans: 'Geist Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-sans: 'Atkinson Hyperlegible Next Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-display: 'Newsreader Variable', Georgia, 'Times New Roman', serif;
+  /* Reading scale: the smallest common text is 14px and body text 16px (was 12px and 14px). */
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.6;
+  --text-base: 1.0625rem;
+  --text-base--line-height: 1.6;
   --color-background: var(--background);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
@@ -59,6 +74,7 @@
   --color-muted: var(--muted);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
+  --color-rule: var(--rule);
   --color-accent: var(--accent);
   --color-accent-soft: var(--accent-soft);
   --color-accent-foreground: var(--accent-foreground);
@@ -77,15 +93,18 @@
     background: var(--background);
     color: var(--foreground);
     font-family: var(--font-sans);
-    font-feature-settings: 'ss01';
     -webkit-font-smoothing: antialiased;
   }
-  :focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+  h1, h2 { font-family: var(--font-display); font-weight: 500; letter-spacing: 0; }
   input[type='date']::-webkit-calendar-picker-indicator { opacity: 0.6; cursor: pointer; }
   .dark input[type='date']::-webkit-calendar-picker-indicator { filter: invert(1); }
 }
 
-@utility num { font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+@utility num { font-variant-numeric: tabular-nums lining-nums; }
+/* Headline figures and the totals they summarise: serif, with a double ledger rule underneath. */
+@utility display-num { font-family: var(--font-display); font-weight: 500; font-variant-numeric: lining-nums; }
+@utility ledger-total { border-bottom: 4px double var(--rule); padding-bottom: 0.15em; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }

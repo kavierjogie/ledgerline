@@ -37,7 +37,7 @@ export default defineConfig(({ mode }) => ({
         short_name: 'Ledgerline',
         description: 'Private cash-flow planner that helps you find realistic, researched ways to earn a second income. Your financial data stays on this device.',
         theme_color: '#1F5C45',
-        background_color: '#F1EFEA',
+        background_color: '#F3F0E8',
         display: 'standalone',
         start_url: '/',
         icons: [

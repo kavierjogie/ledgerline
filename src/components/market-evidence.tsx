@@ -112,7 +112,7 @@ function SourceBlock({ r, country }: { r: SourceResult; country: string }) {
       {r.meanSalary ? <p className="text-xs text-muted">Average advertised salary {country === 'ZA' ? formatMoney(r.meanSalary * 100) : r.meanSalary.toLocaleString()} a year (full-time employment pay, not freelance rates).</p> : null}
       {r.locations && open ? <p className="text-xs text-muted">Where applicants may live: {Object.entries(r.locations).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([l, n]) => `${l} (${n})`).join(', ')}</p> : null}
       {r.samples.length ? (
-        <ul className="grid gap-0.5 text-[13px]">
+        <ul className="grid gap-0.5 text-xs">
           {r.samples.slice(0, 3).map((s) => (
             <li key={s.url} className="truncate"><Ext href={s.url}>{s.title}</Ext><span className="text-muted">{[s.company, s.location, s.posted && /^\d{4}-\d{2}-\d{2}/.test(s.posted) ? formatDate(s.posted.slice(0, 10)) : ''].filter(Boolean).map((x) => ` · ${x}`).join('')}</span></li>
           ))}

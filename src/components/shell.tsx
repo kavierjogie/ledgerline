@@ -21,7 +21,7 @@ function Brand() {
   return (
     <a href="#/dashboard" className="flex items-center gap-2.5 px-2 py-1">
       <img src="/favicon.svg" alt="" className="size-7" />
-      <span className="text-[17px] font-semibold tracking-tight">Ledgerline</span>
+      <span className="font-display text-[22px] font-medium leading-none">Ledgerline</span>
     </a>
   )
 }
@@ -36,8 +36,8 @@ function NavList({ route, onNavigate }: { route: Route; onNavigate?: () => void 
           onClick={onNavigate}
           aria-current={route === r ? 'page' : undefined}
           className={cn(
-            'flex items-center gap-3 rounded-md px-2.5 py-2 text-sm transition-colors',
-            route === r ? 'bg-accent-soft font-medium text-foreground' : 'text-muted hover:bg-surface-2 hover:text-foreground',
+            'flex min-h-11 items-center gap-3 rounded-md border-l-[3px] px-2.5 py-2 text-sm transition-colors',
+            route === r ? 'border-accent bg-accent-soft font-semibold text-foreground' : 'border-transparent text-muted hover:bg-surface-2 hover:text-foreground',
           )}
         >
           <Icon className={cn('size-4', route === r && 'text-accent')} />
@@ -50,7 +50,7 @@ function NavList({ route, onNavigate }: { route: Route; onNavigate?: () => void 
 
 function SidebarFooter() {
   return (
-    <p className="px-2.5 text-xs leading-relaxed text-muted">
+    <p className="px-2.5 text-xs text-muted">
       Your data is stored only in this browser. <a className="underline" href="#/settings">Back it up</a> regularly.
       <br /><a className="underline" href="https://github.com/kavierjogie/ledgerline" target="_blank" rel="noreferrer noopener">Open source on GitHub</a>
     </p>
@@ -109,14 +109,14 @@ function Banners() {
   return (
     <div className="no-print">
       {demo ? (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warning-soft px-4 py-2 text-center text-[13px] text-warning">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 bg-warning-soft px-4 py-2 text-center text-xs text-warning">
           <FlaskConical className="size-4" />
           <span>Demo mode: you're looking at sample data in a separate database. Your real records are untouched.</span>
           <button className="font-medium underline cursor-pointer" onClick={() => setDemoMode(false)}>Exit demo</button>
         </div>
       ) : null}
       {needsBackup ? (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-surface px-4 py-2 text-center text-[13px]">
+        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-border bg-surface px-4 py-2 text-center text-xs">
           <ShieldAlert className="size-4 text-warning" />
           <span>{age === null ? "You haven't backed up your data yet." : `Last backup was ${age} days ago.`} Browser storage can be cleared without warning.</span>
           <button className="font-medium text-accent underline cursor-pointer" onClick={() => navigate('settings')}>Back up now</button>

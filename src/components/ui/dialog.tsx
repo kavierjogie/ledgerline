@@ -7,7 +7,7 @@ import { Button, buttonVariants } from './index'
 
 const overlay = 'fixed inset-0 z-50 bg-black/40 data-[state=open]:animate-in'
 const panel =
-  'fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 rounded-lg border border-border bg-surface shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto'
+  'fixed left-1/2 top-1/2 z-50 w-[calc(100%-1.5rem)] -translate-x-1/2 -translate-y-1/2 rounded-md border border-border border-t-2 border-t-rule bg-surface shadow-xl max-h-[calc(100dvh-2rem)] overflow-y-auto'
 
 export function Dialog({ open, onOpenChange, title, description, children, footer, size = 'md' }: {
   open: boolean
@@ -25,8 +25,8 @@ export function Dialog({ open, onOpenChange, title, description, children, foote
         <DialogPrimitive.Content className={cn(panel, size === 'sm' ? 'max-w-sm' : size === 'lg' ? 'max-w-2xl' : 'max-w-lg')}>
           <div className="flex items-start justify-between gap-4 border-b border-border px-5 py-4">
             <div>
-              <DialogPrimitive.Title className="text-base font-semibold tracking-tight">{title}</DialogPrimitive.Title>
-              {description ? <DialogPrimitive.Description className="mt-1 text-[13px] text-muted">{description}</DialogPrimitive.Description> : <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>}
+              <DialogPrimitive.Title className="font-display text-2xl font-medium leading-tight">{title}</DialogPrimitive.Title>
+              {description ? <DialogPrimitive.Description className="mt-1 text-xs text-muted">{description}</DialogPrimitive.Description> : <DialogPrimitive.Description className="sr-only">{title}</DialogPrimitive.Description>}
             </div>
             <DialogPrimitive.Close asChild>
               <Button variant="ghost" size="icon-sm" aria-label="Close"><X /></Button>
@@ -57,7 +57,7 @@ export function ConfirmDialog({ open, onOpenChange, title, description, confirmL
       <AlertPrimitive.Portal>
         <AlertPrimitive.Overlay className={overlay} />
         <AlertPrimitive.Content className={cn(panel, 'max-w-md p-5')}>
-          <AlertPrimitive.Title className="text-base font-semibold">{title}</AlertPrimitive.Title>
+          <AlertPrimitive.Title className="font-display text-2xl font-medium leading-tight">{title}</AlertPrimitive.Title>
           <AlertPrimitive.Description asChild>
             <div className="mt-2 text-sm text-muted">{description}</div>
           </AlertPrimitive.Description>

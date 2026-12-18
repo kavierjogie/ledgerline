@@ -24,7 +24,7 @@ async function save(p: IncomeProfile) {
   if (error) toast.error(error)
 }
 
-const chip = (on: boolean) => `cursor-pointer rounded-full border px-3 py-1 text-[13px] transition-colors ${on ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong text-muted hover:text-foreground'}`
+const chip = (on: boolean) => `cursor-pointer rounded-full border px-3 py-1 text-xs transition-colors ${on ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong text-muted hover:text-foreground'}`
 const toggle = <T,>(list: readonly T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v])
 
 /** First-run card: the minimum needed for useful recommendations, in under a minute. */
@@ -107,7 +107,7 @@ export function IncomeProfileEditor({ profile }: { profile: IncomeProfile }) {
                     <tr key={s.name}>
                       <td className="py-1.5 pr-2">{s.name}</td>
                       <td className="py-1.5 pr-2">
-                        <NativeSelect aria-label={`${s.name} level`} className="h-8 w-36 text-[13px]" value={s.level} onChange={(e) => void set({ level: e.target.value as SkillLevel })}>
+                        <NativeSelect aria-label={`${s.name} level`} className="h-8 w-36 text-xs" value={s.level} onChange={(e) => void set({ level: e.target.value as SkillLevel })}>
                           {SKILL_LEVELS.map((l) => <option key={l} value={l}>{l[0]!.toUpperCase() + l.slice(1)}</option>)}
                         </NativeSelect>
                       </td>
@@ -173,7 +173,7 @@ function BudgetInput({ value, onSave }: { value: number; onSave: (v: number) => 
 function Chips<T extends string>({ label, options, value, onChange }: { label: string; options: readonly T[]; value: readonly T[]; onChange: (v: T[]) => void }) {
   return (
     <div>
-      <p className="text-[13px] font-medium">{label}</p>
+      <p className="text-xs font-medium">{label}</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {options.map((o) => (
           <button key={o} type="button" role="checkbox" aria-checked={value.includes(o)} className={chip(value.includes(o))} onClick={() => onChange(toggle(value, o))}>

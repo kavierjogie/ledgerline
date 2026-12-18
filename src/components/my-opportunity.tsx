@@ -57,7 +57,7 @@ export function ActiveOpportunityCard({ o, txs, entries, defaultOpen, onEdit, on
           {o.deadline ? <span>· target date {formatDate(o.deadline)}</span> : null}
         </span>}
         action={
-          <NativeSelect aria-label={`Status of ${o.name}`} className="h-8 w-44 text-[13px]" value={o.status}
+          <NativeSelect aria-label={`Status of ${o.name}`} className="h-8 w-44 text-xs" value={o.status}
             onChange={async (e) => { const st = e.target.value as OpportunityStatus; await save(o, { status: st }); toast.success(`Marked as ${STATUS_LABEL[st].toLowerCase()}`) }}>
             {OPPORTUNITY_STATUSES.map((st) => <option key={st} value={st}>{STATUS_LABEL[st]}</option>)}
           </NativeSelect>

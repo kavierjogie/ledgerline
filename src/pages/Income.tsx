@@ -69,8 +69,8 @@ export default function Income() {
               {shares.length ? (
                 <ul className="grid gap-2 text-sm">
                   {shares.map((x) => (
-                    <li key={x.id} className="flex items-baseline justify-between gap-3">
-                      <span className="truncate">{x.name}</span>
+                    <li key={x.id} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="min-w-0">{x.name}</span>
                       <span className="num shrink-0"><span className="font-medium">{formatMoney(x.monthly)}</span><span className="ml-2 inline-block w-10 text-right text-xs text-muted">{formatPct(x.share, 0)}</span></span>
                     </li>
                   ))}

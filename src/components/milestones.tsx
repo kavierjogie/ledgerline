@@ -21,7 +21,7 @@ export function MilestoneTrack({ progress: p, className }: { progress: Milestone
         const pct = done ? 100 : current ? p.pct : 0
         return (
           <li key={m.target} aria-current={current ? 'step' : undefined}>
-            <div className="flex items-center justify-between gap-1 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-x-1 text-xs">
               <span className={cn('font-medium num', done ? 'text-positive' : current ? 'text-foreground' : 'text-muted')}>
                 {done ? <Check className="mr-0.5 inline size-3.5" /> : null}{formatMoney(m.target, { compact: true })}
               </span>
@@ -53,7 +53,7 @@ export function MilestonePanel({ progress: p, reviews }: { progress: MilestonePr
             <span className="text-muted"> · <span className="num">{formatMoney(p.remaining)}</span> to go · <span className="num">{p.pct}%</span></span>
           </p>
           <details className="mt-1 text-sm">
-            <summary className="cursor-pointer text-[13px] text-accent">What this milestone is about</summary>
+            <summary className="cursor-pointer text-xs text-accent">What this milestone is about</summary>
             <ul className="mt-1 list-disc pl-5 text-muted">{cur.focus.map((f) => <li key={f}>{f}</li>)}</ul>
           </details>
         </div>

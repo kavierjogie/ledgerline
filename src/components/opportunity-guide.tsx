@@ -168,7 +168,7 @@ export function OpportunityGuide({ scored, profile, country, research, assessmen
         <CardBody className="grid gap-4 text-sm">
           <p className="font-medium">{first}</p>
           <details>
-            <summary className="cursor-pointer text-[13px] text-accent">The full step-by-step plan ({c.stages.reduce((n, s) => n + s.tasks.length, 0)} tasks)</summary>
+            <summary className="cursor-pointer text-xs text-accent">The full step-by-step plan ({c.stages.reduce((n, s) => n + s.tasks.length, 0)} tasks)</summary>
             <ol className="mt-3 grid gap-4">
               {c.stages.map((s, i) => (
                 <li key={s.title}>

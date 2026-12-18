@@ -139,7 +139,7 @@ function Overview({ ranked, pickList, opps, txs, saved, onOpen, onStart, onMine 
     <div className="mb-6 grid gap-4">
       <div className="grid gap-4 lg:grid-cols-5">
         <Card className="border-accent/40 lg:col-span-2">
-          <CardHeader title={<span className="text-xs font-medium uppercase tracking-wide text-muted">What to do next</span>} />
+          <CardHeader title="What to do next" />
           <CardBody className="grid gap-4">
             {action ? (
               <div>
@@ -182,9 +182,9 @@ function Overview({ ranked, pickList, opps, txs, saved, onOpen, onStart, onMine 
       ))}
 
       <Card>
-        <CardBody className="grid gap-6 pt-4 md:grid-cols-3">
+        <CardBody className="grid grid-cols-1 gap-6 pt-4 md:grid-cols-3">
           <section aria-label="Opportunity overview">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">Opportunities</p>
+            <h3 className="text-sm font-semibold">Opportunities</h3>
             <div className="mt-1">
               <Row label="Saved for later">{sum.saved}</Row>
               <Row label="Active">{sum.active}</Row>
@@ -193,7 +193,7 @@ function Overview({ ranked, pickList, opps, txs, saved, onOpen, onStart, onMine 
             </div>
           </section>
           <section aria-label="Financial overview">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">Money</p>
+            <h3 className="text-sm font-semibold">Money</h3>
             <div className="mt-1">
               <Row label="Additional income received"><Amount cents={ms.received} /></Row>
               <Row label="Opportunity expenses"><Amount cents={ms.expenses} /></Row>
@@ -202,20 +202,20 @@ function Overview({ ranked, pickList, opps, txs, saved, onOpen, onStart, onMine 
             </div>
           </section>
           <section aria-label="Execution overview">
-            <p className="text-xs font-medium uppercase tracking-wide text-muted">Execution</p>
+            <h3 className="text-sm font-semibold">Execution</h3>
             <div className="mt-1">
               <Row label="Tasks completed">{sum.tasksDone}</Row>
               <Row label="Tasks remaining">{sum.tasksRemaining}</Row>
             </div>
             {sum.deadlines.length ? (
-              <ul className="mt-2 grid gap-1 text-sm">
+              <ul className="mt-2 grid grid-cols-1 gap-1 text-sm">
                 <li className="text-xs text-muted">Due in the next 14 days</li>
                 {sum.deadlines.slice(0, 3).map((d, i) => (
                   <li key={i} className="flex gap-2"><span className={cn('w-12 shrink-0 text-xs num', d.date < t ? 'text-negative' : 'text-muted')}>{formatDate(d.date).slice(0, 5)}</span><span className="min-w-0 truncate" title={d.label}>{d.label}</span></li>
                 ))}
               </ul>
             ) : next.length ? (
-              <ul className="mt-2 grid gap-1 text-sm">
+              <ul className="mt-2 grid grid-cols-1 gap-1 text-sm">
                 <li className="text-xs text-muted">Next tasks</li>
                 {next.map(({ opportunity: o, task }) => <li key={task.id} className="truncate" title={`${task.text} (${o.name})`}>{task.text}</li>)}
               </ul>
@@ -265,8 +265,8 @@ function Discover({ ranked, pickList, saved, assessments, summaries, country, on
           {pickList.map((p) => (
             <Card key={p.kind} className="flex flex-col">
               <CardBody className="flex flex-1 flex-col pt-4 text-sm">
-                <p className="text-xs font-medium uppercase tracking-wide text-muted">{p.title}</p>
-                <p className="mt-1 font-semibold">{p.scored.item.name}</p>
+                <p className="text-xs font-semibold text-muted">{p.title}</p>
+                <h3 className="mt-1 font-display text-xl leading-tight">{p.scored.item.name}</h3>
                 <p className="mt-1 flex-1 text-muted">{p.why}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Button size="sm" variant="outline" onClick={() => onOpen(p.scored.item.key)}><BookOpen />Details</Button>
@@ -300,8 +300,8 @@ function Discover({ ranked, pickList, saved, assessments, summaries, country, on
             <Button variant="outline" onClick={() => setCustom(true)}><Plus />Add your own idea</Button>
           </div>
         </div>
-        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4" role="group" aria-label="Filters">
-          <Input type="search" aria-label="Search opportunities" placeholder="Search, e.g. Excel or design" value={f.search} onChange={set('search')} className="sm:col-span-2" />
+        <div className="mt-3 grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-2" role="group" aria-label="Filters">
+          <Input type="search" aria-label="Search opportunities" placeholder="Search, e.g. Excel or design" value={f.search} onChange={set('search')} className="col-span-full" />
           <NativeSelect aria-label="Where customers are" value={f.reach} onChange={set('reach')}><option value="">Local and online</option><option value="local">Customers near me</option><option value="international">Online, anywhere</option></NativeSelect>
           <NativeSelect aria-label="Category" value={f.category} onChange={set('category')}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</NativeSelect>
           <NativeSelect aria-label="Start-up cost" value={f.cost} onChange={set('cost')}><option value="">Any start-up cost</option><option value="free">R0 to start</option><option value="under-500">Up to R500</option><option value="under-2000">Up to R2 000</option></NativeSelect>
@@ -366,7 +366,7 @@ function OpportunityCard({ r, saved, summary, comparing, compareFull, onCompare,
             <Button size="sm" variant="outline" onClick={() => onStart(r)}><Play />Pursue this</Button>
             <Button size="sm" variant="ghost" aria-pressed={saved} onClick={() => onToggleSave(c.key)}>{saved ? <BookmarkCheck /> : <Bookmark />}{saved ? 'Saved' : 'Save'}</Button>
           </>}
-          <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-[13px] text-muted">
+          <label className="ml-auto flex cursor-pointer items-center gap-1.5 text-xs text-muted">
             <input type="checkbox" aria-label={`Compare ${c.name}`} checked={comparing} disabled={!comparing && compareFull} onChange={() => onCompare(c.key)} />Compare
           </label>
         </div>

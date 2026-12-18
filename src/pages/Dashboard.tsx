@@ -63,20 +63,20 @@ export default function Dashboard() {
       {empty ? <Welcome onIncome={incomeDialog.add} onExpense={expenseDialog.add} /> : null}
 
       <Card className="mb-6 overflow-hidden">
-        <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,300px)_1fr] md:p-6">
+        <div className="grid gap-6 p-5 md:grid-cols-[minmax(0,360px)_1fr] md:p-6">
           <div>
             <p className="text-sm text-muted">Left after recurring commitments</p>
-            <p className={cn('mt-1 text-4xl font-semibold tracking-tight num md:text-5xl', s.remaining < 0 && 'text-negative')}>
-              {formatMoney(s.remaining).replace('-', '−')}<span className="ml-1 text-base font-normal text-muted">/month</span>
+            <p className={cn('mt-2 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-5xl leading-none display-num', s.remaining < 0 && 'text-negative')}>
+              <span className="ledger-total inline-block num">{formatMoney(s.remaining).replace('-', '−')}</span><span className="font-sans text-sm text-muted">a month</span>
             </p>
-            <p className="mt-2 text-xs text-muted">Expected income minus recorded recurring expenses. This is not your bank balance: everyday spending you don't record isn't included.</p>
+            <p className="mt-4 max-w-[60ch] text-xs text-muted">Expected income minus recorded recurring expenses. This is not your bank balance: everyday spending you don't record isn't included.</p>
           </div>
           <CommitmentBar income={s.monthlyIncome} essential={s.essentialMonthly} nonEssential={s.nonEssentialMonthly} />
         </div>
         <div className="grid grid-cols-2 gap-x-6 gap-y-5 border-t border-border px-5 py-4 md:px-6 lg:grid-cols-4">
           <Stat label="Expected monthly income" value={<Amount cents={s.monthlyIncome} />} sub={`${formatMoney(s.annualIncome)} a year`} />
           <Stat label="Recurring expenses" value={<Amount cents={s.monthlyExpenses} />} sub={`${formatMoney(s.annualExpenses)} a year`} />
-          <Stat label="Committed" value={formatPct(s.committedPct)} sub="of income goes to recurring expenses" />
+          <Stat label="Committed" value={formatPct(s.committedPct)} sub={s.committedPct === null ? 'of income goes to recurring expenses' : `About R${Math.round(s.committedPct / 10)} of every R10 earned goes to recurring expenses`} />
           <Stat
             label="Savings capacity (estimate)"
             value={s.savingsCapacity === null ? '—' : <Amount cents={s.savingsCapacity} tone={s.savingsCapacity < 0 ? 'auto' : 'none'} />}
@@ -111,7 +111,7 @@ export default function Dashboard() {
         </Card>
 
         <Card>
-          <CardHeader title="Upcoming payments" description="Next 30 days, plus any unconfirmed from last week" action={<a className="text-[13px] text-accent underline-offset-4 hover:underline" href="#/expenses">Manage</a>} />
+          <CardHeader title="Upcoming payments" description="Next 30 days, plus any unconfirmed from last week" action={<a className="text-xs text-accent underline-offset-4 hover:underline" href="#/expenses">Manage</a>} />
           <CardBody className="pt-1">
             {next ? (
               <p className="mb-1 rounded-md bg-accent-soft/60 px-3 py-2 text-sm">
@@ -133,7 +133,7 @@ export default function Dashboard() {
 
         <div className="grid min-w-0 grid-cols-1 content-start gap-6">
           <Card className="border-accent/40">
-            <CardHeader title="Grow your income" description="Extra income received, and your next step" action={<a className="text-[13px] text-accent underline-offset-4 hover:underline" href="#/my-opportunities">My opportunities</a>} />
+            <CardHeader title="Grow your income" description="Extra income received, and your next step" action={<a className="text-xs text-accent underline-offset-4 hover:underline" href="#/my-opportunities">My opportunities</a>} />
             <CardBody className="grid gap-3">
               <MilestoneTrack progress={ms} />
               <p className="text-sm">{ms.current === null
@@ -159,7 +159,7 @@ export default function Dashboard() {
             </CardBody>
           </Card>
           <Card>
-            <CardHeader title="Income breakdown" description="Monthly equivalent, by source" action={<a className="text-[13px] text-accent underline-offset-4 hover:underline" href="#/income">Income</a>} />
+            <CardHeader title="Income breakdown" description="Monthly equivalent, by source" action={<a className="text-xs text-accent underline-offset-4 hover:underline" href="#/income">Income</a>} />
             <CardBody>
               <BarList max={5} emptyText="No income sources yet." items={shares.map((x) => ({ key: x.id, name: x.name, cents: x.monthly }))} />
             </CardBody>
@@ -192,8 +192,8 @@ function CommitmentBar({ income, essential, nonEssential }: { income: number; es
       <dl className="mt-3 grid grid-cols-3 gap-3 text-sm">
         {segs.map((x) => (
           <div key={x.k}>
-            <dt className="flex items-center gap-1.5 text-xs text-muted"><span className="size-2 rounded-sm" style={{ background: x.c }} />{x.k}</dt>
-            <dd className="mt-0.5 font-medium num">{formatMoney(x.v)}<span className="ml-1.5 text-xs font-normal text-muted">{income > 0 ? `${Math.round((x.v / income) * 100)}%` : ''}</span></dd>
+            <dt className="flex items-start gap-1.5 text-xs text-muted"><span className="mt-[0.45em] size-2 shrink-0 rounded-sm" style={{ background: x.c }} />{x.k}</dt>
+            <dd className="mt-0.5 font-semibold num">{formatMoney(x.v)}<span className="block text-xs font-normal text-muted">{income > 0 ? `${Math.round((x.v / income) * 100)}% of income` : ''}</span></dd>
           </div>
         ))}
       </dl>
@@ -220,7 +220,7 @@ function InsightRow({ insight: i }: { insight: Insight }) {
           <summary className="cursor-pointer select-none">Why this appears</summary>
           <p className="mt-1">{i.basis}</p>
         </details>
-        {i.link ? <a href={i.link.href} className="mt-1 inline-block text-[13px] text-accent underline-offset-4 hover:underline">{i.link.label}</a> : null}
+        {i.link ? <a href={i.link.href} className="mt-1 inline-block text-xs text-accent underline-offset-4 hover:underline">{i.link.label}</a> : null}
       </div>
     </div>
   )
@@ -231,7 +231,7 @@ function Welcome({ onIncome, onExpense }: { onIncome: () => void; onExpense: () 
     <Card className="mb-6">
       <CardBody className="grid gap-5 pt-5 md:grid-cols-[1fr_auto] md:items-center">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight">Start with your regular income, then your commitments</h2>
+          <h2 className="text-2xl leading-tight">Start with your regular income, then your commitments</h2>
           <p className="mt-1 max-w-xl text-sm text-muted">
             Add your salary and each recurring payment once: rent, internet, insurance, subscriptions. Ledgerline projects them forward automatically, so you only come back when something changes.
           </p>

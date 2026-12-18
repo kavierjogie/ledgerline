@@ -91,7 +91,7 @@ function BackupSection() {
             </NativeSelect>
           </Field>
           <div>
-            <p className="text-[13px] font-medium">Recent backups</p>
+            <p className="text-xs font-medium">Recent backups</p>
             {log.length === 0 ? <p className="mt-1 text-sm text-muted">None yet.</p> : (
               <ul className="mt-1 text-sm">{log.slice(0, 5).map((l) => <li key={l.id} className="flex justify-between py-0.5"><span>{formatTimestamp(l.createdAt)}</span><span className="text-muted">{l.recordCount} records</span></li>)}</ul>
             )}
@@ -202,7 +202,7 @@ function CategoriesSection() {
   const list = (kind: 'expense') => (
     <div>
       <div className="mb-2 flex items-center justify-between">
-        <p className="text-[13px] font-medium">Expense categories</p>
+        <p className="text-xs font-medium">Expense categories</p>
         <Button size="sm" variant="outline" onClick={() => setEditing({ kind, color: CATEGORY_COLORS[0], essentialDefault: false })}><Plus />Add</Button>
       </div>
       <ul className="divide-y divide-border rounded-md border border-border">
@@ -235,7 +235,7 @@ function CategoriesSection() {
         <div className="grid gap-4">
           <Field label="Name" htmlFor="cat-name"><Input id="cat-name" maxLength={60} value={editing?.name ?? ''} onChange={(e) => setEditing((c) => ({ ...c, name: e.target.value }))} autoFocus /></Field>
           <div>
-            <p className="mb-1.5 text-[13px] font-medium">Colour</p>
+            <p className="mb-1.5 text-xs font-medium">Colour</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Colour">
               {CATEGORY_COLORS.map((col) => (
                 <button key={col} type="button" role="radio" aria-checked={editing?.color === col} aria-label={col} onClick={() => setEditing((c) => ({ ...c, color: col }))}

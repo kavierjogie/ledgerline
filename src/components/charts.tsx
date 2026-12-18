@@ -101,16 +101,16 @@ export function BarList({ items, total, max = 8, emptyText = 'No data for this p
     <ul className="grid grid-cols-1 gap-3">
       {top.map((i) => (
         <li key={i.key} className="grid grid-cols-1 gap-1">
-          <div className="flex items-baseline justify-between gap-3 text-sm">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-sm">
             <span className="flex min-w-0 items-center gap-2">
               {i.color ? <span aria-hidden className="size-2 shrink-0 rounded-full" style={{ background: i.color }} /> : null}
               <span className="truncate">{i.name}</span>
               {i.note}
             </span>
-            <span className="flex shrink-0 items-baseline gap-2">
+            <span className="flex flex-wrap items-baseline gap-x-2">
               {extra?.(i.key)}
               <span className="num font-medium">{formatMoney(i.cents)}</span>
-              <span className="num w-11 text-right text-xs text-muted">{sum > 0 ? `${Math.round((i.cents / sum) * 100)}%` : ''}</span>
+              <span className="num min-w-11 text-right text-xs text-muted">{sum > 0 ? `${Math.round((i.cents / sum) * 100)}%` : ''}</span>
             </span>
           </div>
           <div className="h-1.5 rounded-full bg-surface-2">

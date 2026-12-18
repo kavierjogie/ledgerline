@@ -198,14 +198,16 @@ export function OccurrenceList({ items, emptyText }: { items: readonly Occurrenc
         const late = !confirmation && date < t
         return (
           <li key={`${r.id}-${date}`} className="flex items-center gap-3 py-2.5">
-            <span className="w-11 shrink-0 text-xs text-muted num">{formatDate(date).slice(0, 5)}</span>
+            {/* Name and amount on one line, date and status under it: stays readable in a narrow column. */}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{r.name}</p>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <p className="min-w-0 break-words text-sm font-semibold">{r.name}</p>
+                <Amount cents={r.amountCents} tone={income ? 'income' : 'expense'} className="text-sm font-semibold" />
+              </div>
               <p className={cn('text-xs', confirmation ? 'text-positive' : late ? 'text-warning' : 'text-muted')}>
-                {confirmation ? (income ? 'Received' : 'Paid') + ' · confirmed' : late ? 'Expected · not confirmed' : 'Expected'}
+                <span className="num">{formatDate(date).slice(0, 5)}</span> · {confirmation ? (income ? 'Received' : 'Paid') + ', confirmed' : late ? 'Expected, not confirmed' : 'Expected'}
               </p>
             </div>
-            <Amount cents={r.amountCents} tone={income ? 'income' : 'expense'} className="text-sm" />
             <Button size="icon-sm" variant={confirmation ? 'default' : 'outline'} aria-pressed={!!confirmation}
               aria-label={confirmation ? `Undo confirmation of ${r.name} on ${formatDate(date)}` : `Confirm ${r.name} on ${formatDate(date)} was ${income ? 'received' : 'paid'}`}
               title={confirmation ? 'Confirmed. Click to undo' : income ? 'Mark as received' : 'Mark as paid'}
@@ -310,12 +312,13 @@ export function EntryList({ entries, onEdit, opportunityName, emptyText }: { ent
           const opp = opportunityName?.(e.opportunityId)
           return (
             <li key={e.id} className="flex items-center gap-3 py-2.5">
-              <span className="w-20 shrink-0 text-xs text-muted num">{formatDate(e.date)}</span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium">{e.name}</p>
-                {opp || e.customer || e.description ? <p className="truncate text-xs text-muted">{[opp, e.customer, e.description].filter(Boolean).join(' · ')}</p> : null}
+                <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                  <p className="min-w-0 break-words text-sm font-semibold">{e.name}</p>
+                  <Amount cents={e.amountCents} tone={e.kind === 'income' ? 'income' : 'expense'} className="text-sm font-semibold" />
+                </div>
+                <p className="break-words text-xs text-muted"><span className="num">{formatDate(e.date)}</span>{opp || e.customer || e.description ? ` · ${[opp, e.customer, e.description].filter(Boolean).join(' · ')}` : ''}</p>
               </div>
-              <Amount cents={e.amountCents} tone={e.kind === 'income' ? 'income' : 'expense'} className="text-sm" />
               <Button size="icon-sm" variant="ghost" aria-label={`Edit ${e.name}`} onClick={() => onEdit(e)}><Pencil /></Button>
               <Button size="icon-sm" variant="ghost" aria-label={`Delete ${e.name}`} onClick={() => setToDelete(e)}><Trash2 /></Button>
             </li>

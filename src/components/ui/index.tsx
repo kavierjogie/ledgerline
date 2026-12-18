@@ -8,17 +8,18 @@ import { cva, type VariantProps } from 'class-variance-authority'
 import { cn } from '@/lib/utils'
 
 export const buttonVariants = cva(
-  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer',
+  'inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-semibold transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 cursor-pointer',
   {
     variants: {
       variant: {
-        default: 'bg-accent text-accent-foreground hover:opacity-90',
-        outline: 'border border-border-strong bg-surface hover:bg-surface-2',
+        default: 'bg-accent text-accent-foreground hover:bg-[color-mix(in_srgb,var(--accent)_86%,var(--foreground))]',
+        outline: 'border-[1.5px] border-border-strong bg-surface hover:bg-surface-2',
         ghost: 'hover:bg-surface-2',
         destructive: 'bg-negative text-white hover:opacity-90',
-        link: 'text-accent underline-offset-4 hover:underline px-0 h-auto',
+        link: 'text-accent underline underline-offset-4 decoration-1 hover:decoration-2 px-0 h-auto',
       },
-      size: { default: 'h-9 px-4', sm: 'h-8 px-3 text-[13px]', lg: 'h-10 px-5', icon: 'size-9', 'icon-sm': 'size-8' },
+      // Default and icon controls are 44px (comfortable touch target); sm stays compact for dense rows.
+      size: { default: 'h-11 px-5', sm: 'h-9 px-3 text-xs', lg: 'h-12 px-6', icon: 'size-11', 'icon-sm': 'size-9' },
     },
     defaultVariants: { variant: 'default', size: 'default' },
   },
@@ -34,10 +35,10 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(({ classN
 Button.displayName = 'Button'
 
 const field =
-  'w-full rounded-md border border-border-strong bg-surface px-3 text-sm placeholder:text-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 aria-[invalid=true]:border-negative'
+  'w-full rounded-md border-[1.5px] border-border-strong bg-surface px-3 text-sm placeholder:text-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50 aria-[invalid=true]:border-negative'
 
 export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(({ className, ...props }, ref) => (
-  <input ref={ref} className={cn(field, 'h-9', className)} {...props} />
+  <input ref={ref} className={cn(field, 'h-11', className)} {...props} />
 ))
 Input.displayName = 'Input'
 
@@ -48,20 +49,20 @@ Textarea.displayName = 'Textarea'
 
 /** Native select: accessible, keyboard- and mobile-friendly, no portal issues inside dialogs. */
 export const NativeSelect = React.forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<HTMLSelectElement>>(({ className, ...props }, ref) => (
-  <select ref={ref} className={cn(field, 'h-9 pr-8 cursor-pointer', className)} {...props} />
+  <select ref={ref} className={cn(field, 'h-11 pr-8 cursor-pointer', className)} {...props} />
 ))
 NativeSelect.displayName = 'NativeSelect'
 
 export function Label({ className, ...props }: React.ComponentProps<typeof LabelPrimitive.Root>) {
-  return <LabelPrimitive.Root className={cn('text-[13px] font-medium text-foreground', className)} {...props} />
+  return <LabelPrimitive.Root className={cn('text-sm font-semibold text-foreground', className)} {...props} />
 }
 
 export function Field({ label, htmlFor, hint, error, children, className }: { label: string; htmlFor?: string; hint?: React.ReactNode; error?: string; children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('grid gap-1.5', className)}>
+    <div className={cn('grid gap-2', className)}>
       <Label htmlFor={htmlFor}>{label}</Label>
       {children}
-      {error ? <p className="text-xs text-negative" role="alert">{error}</p> : hint ? <p className="text-xs text-muted">{hint}</p> : null}
+      {error ? <p className="text-xs font-semibold text-negative" role="alert">{error}</p> : hint ? <p className="text-xs text-muted">{hint}</p> : null}
     </div>
   )
 }
@@ -78,14 +79,14 @@ export function Switch({ className, ...props }: React.ComponentProps<typeof Swit
 }
 
 export function Card({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) {
-  return <div className={cn('rounded-lg border border-border bg-surface', className)} {...props} />
+  return <div className={cn('min-w-0 rounded-md border border-border border-t-2 border-t-rule bg-surface', className)} {...props} />
 }
 export function CardHeader({ title, description, action, className }: { title: React.ReactNode; description?: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
-    <div className={cn('flex items-start justify-between gap-3 px-5 pt-4', className)}>
+    <div className={cn('flex items-start justify-between gap-3 px-5 pt-5', className)}>
       <div className="min-w-0">
-        <h2 className="text-[15px] font-semibold tracking-tight">{title}</h2>
-        {description ? <p className="mt-0.5 text-[13px] text-muted">{description}</p> : null}
+        <h2 className="text-xl leading-tight">{title}</h2>
+        {description ? <p className="mt-1 text-xs text-muted">{description}</p> : null}
       </div>
       {action}
     </div>
@@ -95,7 +96,7 @@ export function CardBody({ className, ...props }: React.HTMLAttributes<HTMLDivEl
   return <div className={cn('px-5 pb-5 pt-3', className)} {...props} />
 }
 
-const badgeVariants = cva('inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-xs font-medium whitespace-nowrap', {
+const badgeVariants = cva('inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-semibold', {
   variants: {
     tone: {
       neutral: 'bg-surface-2 text-muted',
@@ -118,7 +119,7 @@ export function TabsList({ className, ...props }: React.ComponentProps<typeof Ta
 export function TabsTrigger({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Trigger>) {
   return (
     <TabsPrimitive.Trigger
-      className={cn('-mb-px border-b-2 border-transparent px-3 py-2 text-sm text-muted transition-colors hover:text-foreground data-[state=active]:border-accent data-[state=active]:text-foreground data-[state=active]:font-medium cursor-pointer whitespace-nowrap', className)}
+      className={cn('-mb-px border-b-2 border-transparent px-3 py-2 text-sm text-muted transition-colors hover:text-foreground data-[state=active]:border-accent data-[state=active]:text-foreground data-[state=active]:font-semibold cursor-pointer whitespace-nowrap', className)}
       {...props}
     />
   )
@@ -130,7 +131,7 @@ export const TabsContent = ({ className, ...props }: React.ComponentProps<typeof
 /** Segmented control for small mutually exclusive choices. */
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: string }[]; label: string }) {
   return (
-    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border border-border-strong bg-surface p-0.5">
+    <div role="radiogroup" aria-label={label} className="inline-flex rounded-md border-[1.5px] border-border-strong bg-surface p-0.5">
       {options.map((o) => (
         <button
           key={o.value}
@@ -138,7 +139,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           role="radio"
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cn('whitespace-nowrap rounded px-2.5 py-1 text-[13px] transition-colors cursor-pointer', value === o.value ? 'bg-accent text-accent-foreground' : 'text-muted hover:text-foreground')}
+          className={cn('whitespace-nowrap rounded px-3 py-1.5 text-xs transition-colors cursor-pointer', value === o.value ? 'bg-accent text-accent-foreground' : 'text-muted hover:text-foreground')}
         >
           {o.label}
         </button>
